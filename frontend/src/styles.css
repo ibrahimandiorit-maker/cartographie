@@ -77,10 +77,36 @@ button { font: inherit; cursor: pointer; }
   height: 100%; display: grid; place-items: center; color: #4b5563; font-size: 15px; padding: 20px; text-align: center;
 }
 
+.poignee { display: none; }
+
+/* Mobile : carte plein écran + feuille de liste en bas, réglable au doigt */
 @media (max-width: 800px) {
-  .app { grid-template-columns: 1fr; grid-template-rows: 45% 55%; }
-  .panneau { order: 2; border-right: 0; border-top: 1px solid #e5e7eb; }
-  .fiche { left: 10px; right: 10px; width: auto; bottom: 10px; }
+  .app { display: block; position: relative; height: 100dvh; overflow: hidden; }
+  .scene { position: absolute; inset: 0; }
+  .panneau {
+    position: absolute; left: 0; right: 0; bottom: 0; height: var(--feuille);
+    padding: 0 14px 10px; gap: 10px; border-right: 0;
+    border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px #00000026; z-index: 120;
+    transition: height 0.2s ease-out;
+  }
+  .panneau.glisse { transition: none; } /* suit le doigt sans retard */
+  .panneau header { display: none; }
+  .poignee {
+    display: grid; place-items: center; height: 26px; margin: 0 -14px;
+    touch-action: none; cursor: grab; flex: none;
+  }
+  .poignee span { width: 42px; height: 5px; border-radius: 3px; background: #d1d5db; }
+  .recherche { padding: 9px 12px; font-size: 16px; } /* 16px : évite le zoom auto d'iOS */
+  .liste li { padding: 10px 8px; }
+  .fiche {
+    left: 10px; right: 10px; width: auto; bottom: calc(var(--feuille) + 10px);
+    max-height: min(38dvh, calc(100dvh - var(--feuille) - 130px)); overflow-y: auto;
+    padding: 14px 16px;
+  }
+  .fiche h2 { font-size: 18px; }
+  .fiche p { font-size: 13px; }
+  .fiche .grille-stands { max-height: 66px; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+  .astuce { bottom: calc(var(--feuille) + 14px); }
 }
 
 /* Stands */
@@ -140,6 +166,8 @@ button { font: inherit; cursor: pointer; }
 .etiquette, .num-stand { pointer-events: none; }
 
 @media (max-width: 800px) {
-  .barre-filtres { right: 16px; top: 60px; }
+  .barre-filtres { left: 10px; right: 0; top: 58px; }
+  .outils { top: 10px; right: 10px; }
+  .filtre { padding: 7px 12px; font-size: 12px; }
   .astuce { white-space: normal; width: 90%; text-align: center; }
 }

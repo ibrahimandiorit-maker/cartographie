@@ -19,6 +19,16 @@ export default function App() {
   const [resetToken, setResetToken] = useState(0);
   const camRef = useRef<CameraControlsImpl | null>(null);
   const [astuce, setAstuce] = useState(true);
+
+  // Mobile : la liste est une feuille en bas de l'écran, repliée par défaut,
+  // qu'on tire vers le haut jusqu'à la moitié de l'écran.
+  const FEUILLE_MIN = 118;
+  const feuilleMax = () => Math.round(window.innerHeight * 0.5);
+  const [feuille, setFeuille] = useState(FEUILLE_MIN);
+  const [enGlisse, setEnGlisse] = useState(false);
+  const glisse = useRef<{ y: number; h: number; bouge: boolean } | null>(null);
+  const borner = (h: number) => Math.min(feuilleMax(), Math.max(FEUILLE_MIN, h));
+  const replier = () => setFeuille(FEUILLE_MIN);
   useEffect(() => {
     const t = window.setTimeout(() => setAstuce(false), 7000);
     return () => window.clearTimeout(t);
@@ -87,8 +97,36 @@ export default function App() {
   if (!carte) return <div className="plein-ecran">Chargement du plan…</div>;
 
   return (
-    <div className="app">
-      <aside className="panneau">
+    <div className="app" style={{ "--feuille": `${feuille}px` } as React.CSSProperties}>
+      <aside className={enGlisse ? "panneau glisse" : "panneau"}>
+        <div
+          className="poignee"
+          role="slider"
+          aria-label="Agrandir ou réduire la liste"
+          aria-valuenow={feuille}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            glisse.current = { y: e.clientY, h: feuille, bouge: false };
+            setEnGlisse(true);
+          }}
+          onPointerMove={(e) => {
+            const g = glisse.current;
+            if (!g) return;
+            const dy = g.y - e.clientY;
+            if (Math.abs(dy) > 4) g.bouge = true;
+            setFeuille(borner(g.h + dy));
+          }}
+          onPointerUp={() => {
+            const g = glisse.current;
+            glisse.current = null;
+            setEnGlisse(false);
+            // Simple tap : bascule replié / moitié d'écran.
+            if (g && !g.bouge) setFeuille(feuille > FEUILLE_MIN + 20 ? FEUILLE_MIN : feuilleMax());
+          }}
+          onPointerCancel={() => { glisse.current = null; setEnGlisse(false); }}
+        >
+          <span />
+        </div>
         <header>
           <div className="sur-titre">Foire Internationale de Dakar</div>
           <h1>FIDAK · 34<sup>e</sup> édition</h1>
@@ -97,6 +135,7 @@ export default function App() {
 
         <input
           className="recherche"
+          onFocus={() => { if (window.innerWidth <= 800) setFeuille(feuilleMax()); }}
           placeholder="Pavillon, service ou n° de stand…"
           value={recherche}
           onChange={(e) => setRecherche(e.target.value)}
@@ -104,7 +143,7 @@ export default function App() {
 
         <ul className="liste">
           {standsTrouves.map((s) => (
-            <li key={s.id} className={s.id === standSel ? "on" : ""} onClick={() => choisirStand(s.id)}>
+            <li key={s.id} className={s.id === standSel ? "on" : ""} onClick={() => { choisirStand(s.id); replier(); }}>
               <span className="badge-stand">{s.numero}</span>
               <span className="nom">Stand {s.numero} · {nomZone(s.zone)}</span>
               {s.surface_m2 ? <span className="surface">{s.surface_m2} m²</span> : null}
@@ -114,7 +153,7 @@ export default function App() {
             <li
               key={z.id}
               className={z.id === selection ? "on" : survol === z.id ? "survol" : ""}
-              onClick={() => choisirZone(z.id)}
+              onClick={() => { choisirZone(z.id); replier(); }}
               onMouseEnter={() => setSurvol(z.id)}
               onMouseLeave={() => setSurvol(null)}
             >
