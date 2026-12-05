@@ -1,0 +1,145 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #111827;
+  background: #dfe7f0;
+}
+button { font: inherit; cursor: pointer; }
+
+.app { display: grid; grid-template-columns: 340px 1fr; height: 100%; }
+
+.panneau {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 22px 18px; background: #ffffff; border-right: 1px solid #e5e7eb;
+  overflow: hidden; z-index: 2;
+}
+.panneau header h1 { margin: 2px 0 4px; font-size: 22px; letter-spacing: -0.01em; }
+.panneau header p { margin: 0; color: #6b7280; font-size: 13px; }
+.sur-titre { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #e8833a; font-weight: 600; }
+
+.recherche {
+  width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px;
+  font-size: 14px; outline: none;
+}
+.recherche:focus { border-color: #e8833a; box-shadow: 0 0 0 3px #e8833a22; }
+
+.filtres { display: flex; flex-wrap: wrap; gap: 6px; }
+.puce {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border: 1px solid #e5e7eb; border-radius: 999px; background: #f9fafb; font-size: 12px; color: #374151;
+}
+.puce.on { background: #111827; color: #fff; border-color: #111827; }
+.pastille { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+.liste { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.liste li {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px;
+  font-size: 14px; cursor: pointer;
+}
+.liste li:hover, .liste li.survol { background: #f3f4f6; }
+.liste li.on { background: #fff4ec; font-weight: 600; }
+.liste .nom { flex: 1; }
+.liste .surface { color: #6b7280; font-size: 12px; font-variant-numeric: tabular-nums; }
+.liste .vide { color: #9ca3af; cursor: default; }
+
+.scene { position: relative; overflow: hidden; }
+
+.outils {
+  z-index: 100; position: absolute; top: 14px; right: 16px; display: flex; gap: 4px;
+  background: #fff; padding: 4px; border-radius: 10px; box-shadow: 0 4px 16px #0000001a;
+}
+.outils button { border: 0; background: transparent; padding: 7px 12px; border-radius: 7px; font-size: 13px; }
+.outils button.on { background: #111827; color: #fff; }
+.outils button:hover:not(.on) { background: #f3f4f6; }
+
+.fiche {
+  z-index: 100; position: absolute; left: 20px; bottom: 20px; width: 320px; padding: 18px 20px;
+  background: #fff; border-radius: 14px; box-shadow: 0 10px 30px #0000002a;
+}
+.fiche h2 { margin: 4px 0 6px; font-size: 20px; }
+.fiche p { margin: 8px 0 0; color: #4b5563; font-size: 14px; line-height: 1.45; }
+.fiche-cat { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.fiche-surface { font-size: 15px; font-weight: 600; color: #374151; }
+.fermer {
+  position: absolute; top: 10px; right: 12px; border: 0; background: transparent;
+  font-size: 22px; line-height: 1; color: #9ca3af;
+}
+
+.etiquette {
+  padding: 4px 9px; background: #ffffffee; border-radius: 6px; white-space: nowrap;
+  font-size: 13px; font-weight: 600; box-shadow: 0 2px 8px #00000026; cursor: pointer;
+  user-select: none;
+}
+.etiquette.active { background: #111827; color: #fff; }
+
+.plein-ecran {
+  height: 100%; display: grid; place-items: center; color: #4b5563; font-size: 15px; padding: 20px; text-align: center;
+}
+
+@media (max-width: 800px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: 45% 55%; }
+  .panneau { order: 2; border-right: 0; border-top: 1px solid #e5e7eb; }
+  .fiche { left: 10px; right: 10px; width: auto; bottom: 10px; }
+}
+
+/* Stands */
+.num-stand {
+  font-size: 11px; font-weight: 700; color: #7c2d12; background: #fffffff2;
+  padding: 0 4px; border-radius: 4px; line-height: 15px; cursor: pointer; user-select: none;
+  box-shadow: 0 1px 3px #0000002a;
+}
+.num-stand.active { background: #111827; color: #fff; font-size: 13px; }
+.badge-stand {
+  min-width: 30px; text-align: center; font-size: 12px; font-weight: 700; color: #fff;
+  background: #e8833a; border-radius: 6px; padding: 2px 6px;
+}
+.fiche-sous-titre { margin-top: 12px; font-size: 12px; font-weight: 600; color: #6b7280; }
+.grille-stands {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px;
+  margin-top: 8px; max-height: 180px; overflow-y: auto;
+}
+.grille-stands button {
+  border: 1px solid #fde3cc; background: #fff7ed; color: #7c2d12; border-radius: 5px;
+  font-size: 12px; padding: 4px 0; font-variant-numeric: tabular-nums;
+}
+.grille-stands button:hover { background: #e8833a; color: #fff; }
+.retour {
+  border: 0; background: transparent; padding: 0; color: #e8833a; font-size: 12px; font-weight: 600;
+}
+
+/* Barre de filtres au-dessus de la carte */
+.barre-filtres {
+  z-index: 100; position: absolute; top: 14px; left: 16px; right: 230px;
+  display: flex; gap: 8px; overflow-x: auto; padding: 2px 40px 8px 2px; scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 50px), transparent);
+}
+.barre-filtres::-webkit-scrollbar { display: none; }
+.filtre {
+  flex: none; display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px; border-radius: 999px; border: 1px solid #ffffff;
+  background: #ffffffee; color: #111827; font-size: 13px; font-weight: 600;
+  box-shadow: 0 3px 12px #0000001a; white-space: nowrap;
+}
+.filtre:hover { background: #fff; transform: translateY(-1px); }
+.filtre.on { background: #111827; border-color: #111827; color: #fff; }
+.filtre .icone { font-size: 15px; line-height: 1; }
+.filtre .compte {
+  font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+  background: #0000000f; color: inherit;
+}
+.filtre.on .compte { background: #ffffff33; }
+
+.astuce {
+  z-index: 100; position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  padding: 9px 16px; border-radius: 999px; background: #111827d9; color: #fff; font-size: 13px;
+  white-space: nowrap; pointer-events: none; animation: fondu 7s forwards;
+}
+@keyframes fondu { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+.etiquette, .num-stand { pointer-events: none; }
+
+@media (max-width: 800px) {
+  .barre-filtres { right: 16px; top: 60px; }
+  .astuce { white-space: normal; width: 90%; text-align: center; }
+}
