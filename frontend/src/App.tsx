@@ -5,6 +5,8 @@ import { CATEGORIES, type Carte, type Categorie } from "./types";
 
 const normaliser = (s: string) =>
   s.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().trim();
+/** Forme comparable d'un numéro de stand : « Stand S-12 » → « s12 ». */
+const cleStand = (s: string) => normaliser(s).replace(/^stand/, "").replace(/n[°º]/g, "").replace(/[\s\-.]/g, "");
 
 export default function App() {
   const [carte, setCarte] = useState<Carte | null>(null);
@@ -26,6 +28,7 @@ export default function App() {
   const feuilleMax = () => Math.round(window.innerHeight * 0.5);
   const [feuille, setFeuille] = useState(FEUILLE_MIN);
   const [enGlisse, setEnGlisse] = useState(false);
+  const [grilleOuverte, setGrilleOuverte] = useState(false);
   const glisse = useRef<{ y: number; h: number; bouge: boolean } | null>(null);
   const borner = (h: number) => Math.min(feuilleMax(), Math.max(FEUILLE_MIN, h));
   const replier = () => setFeuille(FEUILLE_MIN);
@@ -60,9 +63,11 @@ export default function App() {
   }, [carte, recherche, filtre]);
 
   // « 45 » ou « stand 45 » : recherche par numéro de stand.
+  // « 45 », « stand 45 », « S12 », « sud 7 » : recherche par numéro de stand.
   const standsTrouves = useMemo(() => {
-    const m = normaliser(recherche).match(/^(?:stand\s*)?(\d{1,3})$/);
-    return m && carte ? carte.stands.filter((s) => s.numero === m[1]) : [];
+    const q = cleStand(recherche);
+    if (!carte || !q || !/\d/.test(q)) return [];
+    return carte.stands.filter((s) => cleStand(s.numero) === q).slice(0, 20);
   }, [carte, recherche]);
 
   const visibles = useMemo(() => new Set(resultats.map((z) => z.id)), [resultats]);
@@ -73,6 +78,8 @@ export default function App() {
     [carte, zoneActive],
   );
   const nomZone = (id: string) => carte?.zones.find((z) => z.id === id)?.nom ?? id;
+
+  useEffect(() => setGrilleOuverte(false), [zoneActive?.id]);
 
   // Lien partageable : ?zone=… ou ?stand=…
   useEffect(() => {
@@ -243,14 +250,19 @@ export default function App() {
             {zoneActive.description && <p>{zoneActive.description}</p>}
             {standsZone.length > 0 && (
               <>
-                <div className="fiche-sous-titre">{standsZone.length} stands · cliquez pour localiser</div>
-                <div className="grille-stands">
-                  {[...standsZone]
-                    .sort((a, b) => Number(a.numero) - Number(b.numero))
-                    .map((s) => (
-                      <button key={s.id} onClick={() => choisirStand(s.id)}>{s.numero}</button>
-                    ))}
-                </div>
+                <button className="deplier" onClick={() => setGrilleOuverte((o) => !o)} aria-expanded={grilleOuverte}>
+                  {standsZone.length} stands
+                  <span>{grilleOuverte ? "Masquer ▴" : "Voir la liste ▾"}</span>
+                </button>
+                {grilleOuverte && (
+                  <div className="grille-stands">
+                    {[...standsZone]
+                      .sort((a, b) => a.numero.localeCompare(b.numero, "fr", { numeric: true }))
+                      .map((s) => (
+                        <button key={s.id} onClick={() => choisirStand(s.id)}>{s.numero}</button>
+                      ))}
+                  </div>
+                )}
               </>
             )}
           </div>

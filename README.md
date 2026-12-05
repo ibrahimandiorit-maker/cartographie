@@ -27,11 +27,35 @@ La catégorie fixe la couleur et la hauteur (voir `frontend/src/types.ts`).
 
 ## Stands
 
-`backend/data/stands.json` contient 188 stands du Pavillon Orange. Ils couvrent 183 numéros sur 187 : les numéros 180 à 182, 23 et 24 figurent deux fois sur le plan. Les positions et les surfaces sont extraites automatiquement du texte du PDF. Il manque les stands 39, 40, 83 et 159, absents du texte du PDF.
+`backend/data/stands.json` contient **608 stands**. Ils viennent du texte du PDF de deux façons.
+
+**Pavillon Orange : 188 stands, avec les numéros du plan** (script `scripts/extraire_stands_orange.py`).
+- Les numéros 23, 24, 180, 181 et 182 apparaissent deux fois sur le plan.
+- Les numéros 39, 40, 83 et 159 sont absents du PDF.
+
+**Autres zones : numérotation générée** (script `scripts/generer_stands.py`). Leurs cases ne portent qu'une surface, par exemple « 12 M2 », sans numéro. On les numérote ligne par ligne, avec un préfixe par zone :
+
+| Zone | Préfixe | Stands |
+|---|---|---|
+| Aires d'exposition Sud | A | 206 |
+| Pavillon Tertiaire | T | 78 |
+| Pavillon Sénégal | S | 61 |
+| Chapiteau italien | C | 47 |
+| Galerie (entre Sénégal et Orange) | G | 19 |
+| Pavillon Brun | B | 9 |
+
+Seules les cases de 100 m² ou moins comptent comme des stands. Les plus grandes sont des espaces ou des chapiteaux.
+
+Pour régénérer les stands, lancez `generer_stands.py <zones.json> <stands.json>` depuis un dossier qui contient `plan/plan.pdf`. Le script a besoin de PyMuPDF. Si les contours des zones changent, la numérotation générée change aussi.
+
+**Sur le site :**
 - Quand on sélectionne une zone qui a des stands, son toit devient transparent et ses stands apparaissent en 3D.
-- `GET /api/stands?zone=pavillon-orange`
-- `GET /api/recherche?q=45` (ou `q=stand 45`)
+- La recherche accepte `45`, `stand 45`, `S12` ou `A-7`.
 - Liens directs : `?zone=pavillon-orange`, `?stand=orange-45`
+
+**API :**
+- `GET /api/stands?zone=…`
+- `GET /api/recherche?q=…`
 
 ## Déploiement
 

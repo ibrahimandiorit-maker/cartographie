@@ -109,9 +109,9 @@ func main() {
 				res.Zones = append(res.Zones, z)
 			}
 		}
-		if num := strings.TrimSpace(strings.TrimPrefix(q, "stand")); num != "" {
+		if num := cleStand(q); num != "" && strings.ContainsAny(num, "0123456789") {
 			for _, s := range carte.Stands {
-				if s.Numero == num {
+				if cleStand(s.Numero) == num {
 					res.Stands = append(res.Stands, s)
 				}
 			}
@@ -145,6 +145,12 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// cleStand rend un numéro comparable : « Stand S-12 » == « s12 ».
+func cleStand(s string) string {
+	s = strings.TrimPrefix(normaliser(s), "stand")
+	return strings.NewReplacer(" ", "", "-", "", "n°", "", ".", "").Replace(s)
 }
 
 // normaliser met en minuscules et retire les accents (« Sénégal » == « senegal »).
