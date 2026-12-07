@@ -101,9 +101,9 @@ button { font: inherit; cursor: pointer; }
   /* Pastille qui montre le geste : vers le haut pour ouvrir, vers le bas pour réduire. */
   .poignee .indice {
     display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px;
-    background: #ecfdf3; color: #067a33; font-size: 12px; font-weight: 600; border: 1px solid #bbf0cf;
+    background: #0AAD47; color: #fff; font-size: 12px; font-weight: 600; border: 0;
+    box-shadow: 0 2px 8px #0aad4740;
   }
-  .poignee .indice.ouvert { background: #f3f4f6; color: #4b5563; border-color: #e5e7eb; }
   .poignee .fleche { font-size: 16px; line-height: 1; display: inline-block; animation: monter 1.4s ease-in-out infinite; }
   .poignee .indice.ouvert .fleche { animation-name: descendre; }
   @keyframes monter { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-3px); } }
