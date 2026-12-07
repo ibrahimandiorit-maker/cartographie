@@ -16,6 +16,8 @@ button { font: inherit; cursor: pointer; }
 }
 .panneau header h1 { margin: 2px 0 4px; font-size: 22px; letter-spacing: -0.01em; }
 .panneau header p { margin: 0; color: #6b7280; font-size: 13px; }
+.panneau header .logo { display: block; width: 150px; height: auto; margin: 0 0 8px; }
+.logo-mobile { display: none; }
 .sur-titre { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #e8833a; font-weight: 600; }
 
 .recherche {
@@ -195,4 +197,11 @@ button { font: inherit; cursor: pointer; }
 }
 @media (max-width: 800px) {
   .attribution { bottom: calc(var(--feuille) + 4px); }
+}
+
+@media (max-width: 800px) {
+  .logo-mobile {
+    display: block; position: absolute; z-index: 100; top: 10px; left: 10px; height: 38px; width: auto;
+    padding: 5px 9px; background: #ffffffee; border-radius: 10px; box-shadow: 0 3px 12px #0000001a;
+  }
 }

@@ -164,9 +164,8 @@ export default function App() {
           <span />
         </div>
         <header>
-          <div className="sur-titre">Foire Internationale de Dakar</div>
-          <h1>FIDAK · 34<sup>e</sup> édition</h1>
-          <p>Plan interactif des pavillons et des aires d'exposition</p>
+          <img className="logo" src={`${import.meta.env.BASE_URL}logo-dakargo.png`} alt="DakarGo" />
+          <p>Plan interactif de la FIDAK · 34<sup>e</sup> édition</p>
         </header>
 
         <input
@@ -203,6 +202,7 @@ export default function App() {
       </aside>
 
       <main className="scene">
+        <img className="logo-mobile" src={`${import.meta.env.BASE_URL}logo-dakargo.png`} alt="DakarGo" />
         <Suspense fallback={<div className="plein-ecran">Chargement de la 3D…</div>}>
           <Scene
             carte={carte}
