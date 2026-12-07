@@ -16,7 +16,10 @@ export default function App() {
   const [recherche, setRecherche] = useState("");
   const [filtre, setFiltre] = useState<Categorie | null>(null);
   const params = new URLSearchParams(window.location.search);
-  const [selection, setSelection] = useState<string | null>(params.get("zone"));
+  // Anciens identifiants (liens déjà partagés) : renommés d'après les plans du 4 décembre 2026.
+  const ALIAS: Record<string, string> = { "aires-sud": "pavillon-vert", "galerie-est": "pavillon-nef" };
+  const zoneUrl = params.get("zone");
+  const [selection, setSelection] = useState<string | null>(zoneUrl ? ALIAS[zoneUrl] ?? zoneUrl : null);
   const [standSel, setStandSel] = useState<string | null>(params.get("stand"));
   const [survol, setSurvol] = useState<string | null>(null);
   const vueInitiale = params.get("vue");

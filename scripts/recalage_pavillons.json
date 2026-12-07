@@ -1,0 +1,86 @@
+{
+ "vert": {
+  "pdf": "PAVILLON VERT 34 FIDAK 04 DECEMBRE 2026.pdf",
+  "k": [
+   0.496513,
+   0.046961
+  ],
+  "t": [
+   605.206,
+   767.524
+  ],
+  "miroir": false
+ },
+ "nef": {
+  "pdf": "PAVILLON NEF 34 FIDAK 04 DECEMBRE 2026.pdf",
+  "k": [
+   0.297144,
+   0.002932
+  ],
+  "t": [
+   817.847,
+   391.985
+  ],
+  "miroir": false
+ },
+ "esplanade_nef": {
+  "pdf": "PAVILLON ESPLANADE NEF  34 FIDAK 04 DECEMBRE 2026.pdf",
+  "k": [
+   0.397436,
+   -0.000678
+  ],
+  "t": [
+   760.387,
+   561.055
+  ],
+  "miroir": false
+ },
+ "senegal": {
+  "pdf": "PAVILLON SENEGAL 34 FIDAK 04 DECEMBRE 2026.pdf",
+  "k": [
+   -3.4e-05,
+   0.464096
+  ],
+  "t": [
+   885.42,
+   576.485
+  ],
+  "miroir": false
+ },
+ "tertiaire": {
+  "pdf": "PAVILLON TERTIEIRE ET PATIO 34 FIDAK 04 DECEMBRE 2026.pdf",
+  "k": [
+   -0.323417,
+   -0.007741
+  ],
+  "t": [
+   837.286,
+   605.16
+  ],
+  "miroir": false
+ },
+ "brun": {
+  "pdf": "PAVILLON BRUN 34 FIDAK 04 DECEMBRE 2026.pdf",
+  "k": [
+   0.257141,
+   0.160727
+  ],
+  "t": [
+   1161.575,
+   694.068
+  ],
+  "miroir": false
+ },
+ "orange": {
+  "pdf": "PAVILLON ORANGE 34 FIDAK 04 DECEMBRE 2026.pdf",
+  "k": [
+   -0.002061,
+   0.568519
+  ],
+  "t": [
+   1416.748,
+   398.802
+  ],
+  "miroir": false
+ }
+}

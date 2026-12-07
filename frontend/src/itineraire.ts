@@ -32,7 +32,7 @@ const ALLEES: Pt[][] = [
     [560, 1160], [490, 1020], [450, 930]],
   // Entre le Pavillon Orange et le Pavillon Brun.
   [[900, 845], [945, 790], [975, 718], [1150, 712], [1355, 705]],
-  // Galerie Sénégal → Orange, et l'allée de l'esplanade Orange.
+  // Galerie Sénégal → Orange (le long du Pavillon Nef), et l'allée de l'esplanade Orange.
   [[830, 548], [1000, 548], [1330, 548]],
   [[982, 548], [982, 715]],
   // Allée de la gendarmerie, prolongée vers la galerie qui mène au Pavillon Orange.

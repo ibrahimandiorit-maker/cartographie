@@ -27,26 +27,27 @@ La catégorie fixe la couleur et la hauteur (voir `frontend/src/types.ts`).
 
 ## Stands
 
-`backend/data/stands.json` contient **608 stands**. Ils viennent du texte du PDF de deux façons.
+`backend/data/stands.json` contient **614 stands**, tirés des plans détaillés des pavillons du **4 décembre 2026** (un PDF par pavillon).
 
-**Pavillon Orange : 188 stands, avec les numéros du plan** (script `scripts/extraire_stands_orange.py`).
-- Les numéros 23, 24, 180, 181 et 182 apparaissent deux fois sur le plan.
-- Les numéros 39, 40, 83 et 159 sont absents du PDF.
-
-**Autres zones : numérotation générée** (script `scripts/generer_stands.py`). Leurs cases ne portent qu'une surface, par exemple « 12 M2 », sans numéro. On les numérote ligne par ligne, avec un préfixe par zone :
+**Méthode** (script `scripts/stands_pavillons.py`) :
+- Chaque PDF est recalé sur le plan général : une similitude (échelle, rotation, translation) est trouvée en appariant ses étiquettes de surface (« 12 M2 ») avec celles du plan général. Les paramètres sont dans `scripts/recalage_pavillons.json` (de 85 % à 100 % des étiquettes retrouvées).
+- Les cases de 100 m² ou moins sont des stands. Elles sont numérotées ligne par ligne, avec un préfixe par zone.
+- **Pavillon Orange** : le nouveau plan n'a plus de numéros. On garde donc les 188 numéros du plan général (script `scripts/extraire_stands_orange.py`) et on met à jour leurs surfaces (179 stands retrouvés).
 
 | Zone | Préfixe | Stands |
 |---|---|---|
-| Aires d'exposition Sud | A | 206 |
-| Pavillon Tertiaire | T | 78 |
-| Pavillon Sénégal | S | 61 |
+| Pavillon Vert | V | 201 |
+| Pavillon Orange | numéros du plan | 188 |
+| Pavillon Tertiaire (et patio) | T | 84 |
 | Chapiteau italien | C | 47 |
-| Galerie (entre Sénégal et Orange) | G | 19 |
-| Pavillon Brun | B | 9 |
+| Esplanade Nef | E | 36 |
+| Pavillon Sénégal | S | 31 |
+| Pavillon Nef | N | 17 |
+| Pavillon Brun | B | 10 |
 
-Seules les cases de 100 m² ou moins comptent comme des stands. Les plus grandes sont des espaces ou des chapiteaux.
+Pour régénérer : `python scripts/stands_pavillons.py <dossier des PDF> backend/data/stands.json`. Il faut PyMuPDF.
 
-Pour régénérer les stands, lancez `generer_stands.py <zones.json> <stands.json>` depuis un dossier qui contient `plan/plan.pdf`. Le script a besoin de PyMuPDF. Si les contours des zones changent, la numérotation générée change aussi.
+Anciens noms : « Aires d'exposition Sud » est le Pavillon Vert, et « Galerie (entre Sénégal et Orange) » est le Pavillon Nef. Les anciens liens `?zone=aires-sud` et `?zone=galerie-est` redirigent vers ces pavillons.
 
 **Sur le site :**
 - Quand on sélectionne une zone qui a des stands, son toit devient transparent et ses stands apparaissent en 3D.
