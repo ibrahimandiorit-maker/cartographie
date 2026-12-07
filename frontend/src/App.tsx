@@ -50,7 +50,7 @@ export default function App() {
 
   // Mobile : la liste est une feuille en bas de l'écran, repliée par défaut,
   // qu'on tire vers le haut jusqu'à la moitié de l'écran.
-  const FEUILLE_MIN = 118;
+  const FEUILLE_MIN = 140;
   const feuilleMax = () => Math.round(window.innerHeight * 0.5);
   const [feuille, setFeuille] = useState(FEUILLE_MIN);
   const [enGlisse, setEnGlisse] = useState(false);
@@ -375,7 +375,11 @@ export default function App() {
           }}
           onPointerCancel={() => { glisse.current = null; setEnGlisse(false); }}
         >
-          <span />
+          <span className="barre" />
+          <span className={`indice${feuille > FEUILLE_MIN + 20 ? " ouvert" : ""}`}>
+            <span className="fleche">{feuille > FEUILLE_MIN + 20 ? "⌄" : "⌃"}</span>
+            {feuille > FEUILLE_MIN + 20 ? "Glisser vers le bas pour réduire" : "Glisser vers le haut pour voir la liste"}
+          </span>
         </div>
         <header>
           <img className="logo" src={`${import.meta.env.BASE_URL}logo-dakargo.png`} alt="DakarGo" />

@@ -94,10 +94,20 @@ button { font: inherit; cursor: pointer; }
   .panneau.glisse { transition: none; } /* suit le doigt sans retard */
   .panneau header { display: none; }
   .poignee {
-    display: grid; place-items: center; height: 26px; margin: 0 -14px;
-    touch-action: none; cursor: grab; flex: none;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 2px; margin: 0 -14px;
+    touch-action: none; cursor: grab; flex: none; user-select: none;
   }
-  .poignee span { width: 42px; height: 5px; border-radius: 3px; background: #d1d5db; }
+  .poignee .barre { width: 42px; height: 5px; border-radius: 3px; background: #d1d5db; }
+  /* Pastille qui montre le geste : vers le haut pour ouvrir, vers le bas pour réduire. */
+  .poignee .indice {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px;
+    background: #ecfdf3; color: #067a33; font-size: 12px; font-weight: 600; border: 1px solid #bbf0cf;
+  }
+  .poignee .indice.ouvert { background: #f3f4f6; color: #4b5563; border-color: #e5e7eb; }
+  .poignee .fleche { font-size: 16px; line-height: 1; display: inline-block; animation: monter 1.4s ease-in-out infinite; }
+  .poignee .indice.ouvert .fleche { animation-name: descendre; }
+  @keyframes monter { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-3px); } }
+  @keyframes descendre { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(2px); } }
   .recherche { padding: 9px 12px; font-size: 16px; } /* 16px : évite le zoom auto d'iOS */
   .liste li { padding: 10px 8px; }
   .fiche {
