@@ -205,13 +205,31 @@ export default function App() {
     }
     return calculerItineraire(grille, depart, arrivee, zoneActive.id, carte.plan.geo?.metres_par_px ?? 0.416);
   }, [carte, grille, zoneActive, standActif, surSite, posPlan, entree]);
+  // Hors de la foire avec la position : trajet complet depuis la personne (route + marche dans la foire).
+  const horsSite = guidage && !!position && !surSite;
+  const kmOuM = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(m / 10) * 10} m`);
+  const revoir = vue !== "2d" && <button onClick={() => setTrajetToken((t) => t + 1)}>▶ Revoir</button>;
   const infoTrajet = itineraire && (
     <div className="trajet">
-      <div>
-        <strong>🚶 {Math.round(itineraire.metres / 10) * 10} m · ≈ {Math.max(1, Math.round(itineraire.minutes))} min à pied</strong>
-        <span>{surSite ? "depuis votre position" : "depuis l'entrée principale"}</span>
-      </div>
-      {vue !== "2d" && <button onClick={() => setTrajetToken((t) => t + 1)}>▶ Revoir</button>}
+      {horsSite && route && suivi ? (
+        <div>
+          <strong>
+            {mode === "voiture" ? "🚗" : "🚶"} {kmOuM(suivi.metres + itineraire.metres)} · ≈{" "}
+            {Math.max(1, Math.round((route.secondes * suivi.metres) / Math.max(1, route.metres) / 60 + itineraire.minutes))} min
+          </strong>
+          <span>depuis votre position (dont {kmOuM(itineraire.metres)} à pied dans la foire)</span>
+        </div>
+      ) : horsSite ? (
+        <div><strong>Calcul depuis votre position…</strong></div>
+      ) : (
+        <div>
+          <strong>🚶 {kmOuM(itineraire.metres)} · ≈ {Math.max(1, Math.round(itineraire.minutes))} min à pied</strong>
+          <span>{surSite ? "depuis votre position" : "depuis l'entrée principale"}</span>
+        </div>
+      )}
+      {!position && geo ? (
+        <button onClick={() => { auto.current = false; setGuidage(true); }}>📍 Depuis ma position</button>
+      ) : revoir}
     </div>
   );
 

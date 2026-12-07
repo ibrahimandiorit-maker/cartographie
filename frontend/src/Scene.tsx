@@ -61,7 +61,11 @@ const TUILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Image
  * Une dalle d'imagerie satellite : les tuiles Web Mercator d'un rectangle (zoom donné) sont
  * dessinées dans un canvas, puis posées au sol grâce au calage plan ↔ satellite.
  */
-function DalleSatellite({ carte, geo, zoom, marge, y, ordre }: { carte: Carte; geo: Geo; zoom: number; marge: number; y: number; ordre: number }) {
+function DalleSatellite({ carte, geo, zoom, marge, y, ordre, autour }: {
+  carte: Carte; geo: Geo; zoom: number; marge: number; y: number; ordre: number;
+  /** Centre de la dalle (pixels du plan) ; par défaut, le plan entier. */
+  autour?: Pt;
+}) {
   const { texture, geometrie } = useMemo(() => {
     const f = 2 ** (geo.zoom - zoom); // pixels au zoom du calage par pixel de ce zoom
     const versGlobal = ([x, yy]: Pt): Pt => [geo.a * x - geo.b * yy + geo.c, geo.b * x + geo.a * yy + geo.d];
@@ -70,7 +74,7 @@ function DalleSatellite({ carte, geo, zoom, marge, y, ordre }: { carte: Carte; g
       return [(geo.a * u + geo.b * v) / det, (-geo.b * u + geo.a * v) / det];
     };
     const W = carte.plan.largeur, H = carte.plan.hauteur;
-    const coins = ([[0, 0], [W, 0], [W, H], [0, H]] as Pt[]).map(versGlobal);
+    const coins = (autour ? [autour] : ([[0, 0], [W, 0], [W, H], [0, H]] as Pt[])).map(versGlobal);
     const gxs = coins.map((p) => p[0]), gys = coins.map((p) => p[1]);
     const tx0 = Math.floor((Math.min(...gxs) - marge) / f / 256), tx1 = Math.floor((Math.max(...gxs) + marge) / f / 256);
     const ty0 = Math.floor((Math.min(...gys) - marge) / f / 256), ty1 = Math.floor((Math.max(...gys) + marge) / f / 256);
@@ -106,7 +110,8 @@ function DalleSatellite({ carte, geo, zoom, marge, y, ordre }: { carte: Carte; g
     geometrie.setIndex([0, 2, 1, 0, 3, 2]);
     geometrie.computeVertexNormals();
     return { texture, geometrie };
-  }, [carte, geo, zoom, marge, y]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carte, geo, zoom, marge, y, autour?.[0], autour?.[1]]);
   useEffect(() => () => { texture.dispose(); geometrie.dispose(); }, [texture, geometrie]);
   return (
     <mesh geometry={geometrie} renderOrder={ordre}>
@@ -115,7 +120,12 @@ function DalleSatellite({ carte, geo, zoom, marge, y, ordre }: { carte: Carte; g
   );
 }
 
-function SolSatellite({ carte, geo, portee }: { carte: Carte; geo: Geo; portee: number }) {
+function SolSatellite({ carte, geo, portee, ici }: { carte: Carte; geo: Geo; portee: number; ici: Pt | null }) {
+  // En ville, image détaillée (zoom 17) autour de la personne ; recentrée tous les ~250 m.
+  const pas = 600;
+  const autour: Pt | null = ici && (Math.abs(ici[0] - carte.plan.largeur / 2) > carte.plan.largeur || Math.abs(ici[1] - carte.plan.hauteur / 2) > carte.plan.hauteur)
+    ? [Math.round(ici[0] / pas) * pas, Math.round(ici[1] / pas) * pas]
+    : null;
   // Guidage depuis la ville : une dalle plus large (zoom 12, ~40 m par pixel) couvre toute la route.
   const margeVille = portee > PORTEE_SITE
     ? Math.min(160000, Math.ceil(((portee / ECHELLE) * Math.hypot(geo.a, geo.b)) / 20000) * 20000 + 10000)
@@ -126,6 +136,7 @@ function SolSatellite({ carte, geo, portee }: { carte: Carte; geo: Geo; portee: 
       {/* Les quartiers autour (zoom 15, ~4 km), puis le site en détail (zoom 18). */}
       <DalleSatellite carte={carte} geo={geo} zoom={15} marge={9000} y={-0.08} ordre={-11} />
       <DalleSatellite carte={carte} geo={geo} zoom={18} marge={250} y={-0.02} ordre={-10} />
+      {autour && <DalleSatellite carte={carte} geo={geo} zoom={17} marge={1400} y={-0.04} ordre={-9} autour={autour} />}
     </group>
   );
 }
@@ -495,6 +506,8 @@ function Controles({
 
   const lancerVisite = () => {
     const c = ref.current;
+    // Hors de la foire, avec la position : vue d'ensemble de tout le chemin depuis la personne.
+    if (c && position && route && route.length > 1) return apercu();
     if (!c || !itineraire || itineraire.length < 2) return false;
     const pts = itineraire.map((p) => { const [x, z] = versMonde(carte, p); return new THREE.Vector3(x, 0, z); });
     const cumul = [0];
@@ -538,9 +551,9 @@ function Controles({
   }, [carte, route, itineraire]);
 
   // Vue d'ensemble : la position et tout le chemin jusqu'à la destination.
-  useEffect(() => {
+  const apercu = () => {
     const c = ref.current;
-    if (!c || apercuToken === 0 || !position) return;
+    if (!c || !position) return false;
     const [px, pz] = versMonde(carte, position.pt);
     const pts = [new THREE.Vector3(px, 0, pz), ...chemin];
     const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
@@ -552,6 +565,10 @@ function Controles({
     visite.current = null;
     if (vue === "2d") c.setLookAt(cx, d * 1.2, cz + 0.01, cx, 0, cz, true);
     else c.setLookAt(cx, d * 0.9, cz + d * 0.55, cx, 0, cz, true);
+    return true;
+  };
+  useEffect(() => {
+    if (apercuToken > 0) apercu();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apercuToken]);
 
@@ -671,8 +688,8 @@ export default function Scene(props: Props) {
         shadow-camera-top={90}
         shadow-camera-bottom={-90}
       />
-      {props.vue === "satellite" && carte.plan.geo ? <SolSatellite carte={carte} geo={carte.plan.geo} portee={etendue} /> : <Sol carte={carte} />}
-      {props.itineraire && props.itineraire.length > 1 && <Trajet carte={carte} points={props.itineraire} etiquette={!props.departIci} />}
+      {props.vue === "satellite" && carte.plan.geo ? <SolSatellite carte={carte} geo={carte.plan.geo} portee={etendue} ici={props.position?.pt ?? null} /> : <Sol carte={carte} />}
+      {props.itineraire && props.itineraire.length > 1 && <Trajet carte={carte} points={props.itineraire} etiquette={!props.position} />}
       {props.route && props.route.length > 1 && <RouteVille carte={carte} points={props.route} />}
       {props.position && <MaPosition carte={carte} pt={props.position.pt} precisionPx={props.position.precisionPx} />}
       {pret &&
