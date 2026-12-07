@@ -160,6 +160,18 @@ export default function App() {
     dejaSurSite.current = surSite;
   }, [surSite]);
 
+  // Après la vue d'ensemble (4 s), la caméra rejoint la position et la suit,
+  // sauf si l'utilisateur a touché la carte entre-temps.
+  const touche = useRef(false);
+  useEffect(() => {
+    if (apercuToken === 0) return;
+    touche.current = false;
+    const t = window.setTimeout(() => {
+      if (!touche.current) { setSuivre(true); setMoiToken((n) => n + 1); }
+    }, 4000);
+    return () => window.clearTimeout(t);
+  }, [apercuToken]);
+
   const suivi = useMemo(
     () => (route && position && !surSite ? resteDeRoute(route.points, position.ll) : null),
     [route, position, surSite],
@@ -307,7 +319,7 @@ export default function App() {
             suivre={suivre}
             apercuToken={apercuToken}
             moiToken={moiToken}
-            onLacher={() => setSuivre(false)}
+            onLacher={() => { touche.current = true; setSuivre(false); }}
             trajetToken={trajetToken}
             onSelect={choisirZone}
             onSelectStand={choisirStand}
