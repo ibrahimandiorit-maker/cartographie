@@ -592,7 +592,7 @@ function Controles({
       const v = cible.clone().sub(ici).setY(0);
       if (v.lengthSq() > 0.01) dir = v.normalize();
     }
-    const dist = proche ? 40 : Math.max(20, Math.min(c.distance, 400));
+    const dist = proche ? 80 : Math.max(20, Math.min(c.distance, 400));
     if (vue === "2d") {
       c.setLookAt(x, dist * 1.2, z + 0.01, x, 0, z, true);
     } else {

@@ -34,6 +34,8 @@ export default function App() {
   const [guidage, setGuidage] = useState(params.get("gps") !== "0");
   const auto = useRef(true);
   const [relance, setRelance] = useState(0);
+  /** Mode navigation : plein écran, carte + filtres + barre de guidage. */
+  const [navigation, setNavigation] = useState(false);
   /** (Re)demande la position, avec messages visibles (action de l'utilisateur). */
   const demanderPosition = () => { auto.current = false; setErreurGps(null); setGuidage(true); setRelance((n) => n + 1); };
   const [position, setPosition] = useState<{ ll: LatLng; precision: number } | null>(null);
@@ -159,14 +161,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // En guidage, la vue satellite montre les rues de Dakar.
-  useEffect(() => {
-    if (guidage && geo && position) setVue("satellite");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guidage, geo, !!position]);
 
   // Route jusqu'à l'entrée : calculée au premier point, puis recalculée si l'on s'écarte du tracé
   // (plus de 50 m) ou si l'on change de mode. Au plus une requête toutes les 8 s.
+  const navRef = useRef(navigation);
+  navRef.current = navigation;
   const routeRef = useRef(route);
   routeRef.current = route;
   useEffect(() => {
@@ -182,7 +181,7 @@ export default function App() {
     calculerRoute(position.ll, planVersLatLng(geo, entree), mode)
       .then((nouvelle) => {
         setRoute(nouvelle); setErreurRoute(false);
-        if (premiere) setApercuToken((t) => t + 1);
+        if (premiere && navRef.current) setApercuToken((t) => t + 1);
       })
       .catch(() => setErreurRoute(true))
       .finally(() => { if (requete.current) requete.current.enCours = false; });
@@ -191,7 +190,7 @@ export default function App() {
   // Arrivé sur le site : on oublie la route, le trajet à pied part de la position.
   const dejaSurSite = useRef(false);
   useEffect(() => {
-    if (surSite && !dejaSurSite.current) { setRoute(null); setApercuToken((t) => t + 1); }
+    if (surSite && !dejaSurSite.current) { setRoute(null); if (navRef.current) setApercuToken((t) => t + 1); }
     dejaSurSite.current = surSite;
   }, [surSite]);
 
@@ -233,6 +232,21 @@ export default function App() {
   const horsSite = guidage && !!position && !surSite;
   const kmOuM = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(m / 10) * 10} m`);
   const revoir = vue !== "2d" && <button onClick={() => setTrajetToken((t) => t + 1)}>▶ Revoir</button>;
+
+  const demarrerNavigation = () => {
+    if (!position) demanderPosition();
+    if (geo) setVue("satellite");
+    setNavigation(true);
+    setFeuille(FEUILLE_MIN);
+    if (position) setApercuToken((t) => t + 1); // sinon : dès que la route arrive
+  };
+  const arreterNavigation = () => {
+    setNavigation(false);
+    setSuivre(false);
+    // Retour aux options : recherche et liste, sans destination.
+    setStandSel(null); setSelection(null); setFiltre(null);
+    setResetToken((t) => t + 1);
+  };
   const infoTrajet = itineraire && (
     <div className="trajet">
       {horsSite && route && suivi ? (
@@ -251,9 +265,52 @@ export default function App() {
           <span>{surSite ? "depuis votre position" : "depuis l'entrée principale"}</span>
         </div>
       )}
-      {!position && geo ? (
-        <button onClick={demanderPosition}>📍 Depuis ma position</button>
-      ) : revoir}
+      {revoir}
+    </div>
+  );
+  const boutonItineraire = (
+    <button className="itineraire" onClick={demarrerNavigation}>🧭 Itinéraire</button>
+  );
+
+  // Barre de navigation : ce qui reste à parcourir, mode, recentrer, arrêter.
+  const destinationNom = standActif ? `Stand ${standActif.numero}` : zoneActive?.nom ?? "Entrée principale de la FIDAK";
+  const resteNav = (() => {
+    if (!position) return null;
+    const marche = itineraire ?? null;
+    if (surSite) return marche ? { metres: marche.metres, minutes: marche.minutes, icone: "🚶" } : null;
+    if (!route || !suivi) return null;
+    const minutesRoute = (route.secondes * suivi.metres) / Math.max(1, route.metres) / 60;
+    return {
+      metres: suivi.metres + (marche?.metres ?? 0),
+      minutes: minutesRoute + (marche?.minutes ?? 0),
+      icone: mode === "voiture" ? "🚗" : "🚶",
+    };
+  })();
+  const barreNavigation = navigation && (
+    <div className="nav-barre">
+      <div className="nav-info">
+        {resteNav ? (
+          <strong>{resteNav.icone} {kmOuM(resteNav.metres)} · ≈ {Math.max(1, Math.round(resteNav.minutes))} min</strong>
+        ) : (
+          <strong className="nav-attente">
+            {erreurGps && !position ? erreurGps : !position ? "Recherche de votre position…" : erreurRoute ? "Itinéraire indisponible, nouvel essai…" : "Calcul de l'itinéraire…"}
+          </strong>
+        )}
+        <span>Vers {destinationNom}</span>
+      </div>
+      <div className="nav-actions">
+        {position && !surSite && (
+          <div className="modes">
+            <button className={mode === "voiture" ? "on" : ""} onClick={() => setMode("voiture")} aria-label="En voiture">🚗</button>
+            <button className={mode === "pied" ? "on" : ""} onClick={() => setMode("pied")} aria-label="À pied">🚶</button>
+          </div>
+        )}
+        {position && !suivre && (
+          <button className="nav-suivre" onClick={() => { setSuivre(true); setMoiToken((t) => t + 1); }}>◎ Me suivre</button>
+        )}
+        <button className="nav-arreter" onClick={arreterNavigation}>Arrêter la navigation</button>
+      </div>
+      {route && !surSite && <small>Itinéraire © contributeurs OpenStreetMap</small>}
     </div>
   );
 
@@ -271,10 +328,14 @@ export default function App() {
     window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
   }, [selection, standSel, vue]);
 
-  const choisirZone = (id: string | null) => { setStandSel(null); setSelection(id); if (id) setSuivre(false); };
+  const choisirZone = (id: string | null) => {
+    if (navigation && !id) return; // en navigation, toucher le vide ne fait pas perdre la destination
+    setStandSel(null); setSelection(id);
+    if (id && !navigation) setSuivre(false);
+  };
   const choisirStand = (id: string | null) => {
     setStandSel(id);
-    if (id) setSuivre(false);
+    if (id && !navigation) setSuivre(false);
     if (id && carte) setSelection(carte.stands.find((s) => s.id === id)?.zone ?? null);
   };
   const categoriesPresentes = useMemo(
@@ -286,7 +347,7 @@ export default function App() {
   if (!carte) return <div className="plein-ecran">Chargement du plan…</div>;
 
   return (
-    <div className="app" style={{ "--feuille": `${feuille}px` } as React.CSSProperties}>
+    <div className={`app${navigation ? " nav" : zoneActive ? " choisi" : ""}`} style={{ "--feuille": `${feuille}px` } as React.CSSProperties}>
       <aside className={enGlisse ? "panneau glisse" : "panneau"}>
         <div
           className="poignee"
@@ -368,7 +429,7 @@ export default function App() {
             itineraire={itineraire?.points ?? null}
             departIci={surSite}
             position={posPlan && position ? { pt: posPlan, precisionPx: position.precision / (geo?.metres_par_px ?? 0.416) } : null}
-            route={routePlan}
+            route={navigation ? routePlan : null}
             suivre={suivre}
             apercuToken={apercuToken}
             moiToken={moiToken}
@@ -395,7 +456,11 @@ export default function App() {
               key={c}
               className={filtre === c ? "filtre on" : "filtre"}
               style={filtre === c ? { background: CATEGORIES[c].couleur, borderColor: CATEGORIES[c].couleur } : undefined}
-              onClick={() => { setStandSel(null); setSelection(null); setFiltre(filtre === c ? null : c); }}
+              onClick={() => {
+                if (navigation) setSuivre(false); // on regarde les lieux du filtre ; « Me suivre » pour revenir
+                else { setStandSel(null); setSelection(null); }
+                setFiltre(filtre === c ? null : c);
+              }}
             >
               <span className="icone">{CATEGORIES[c].icone}</span>
               {CATEGORIES[c].label}
@@ -421,55 +486,16 @@ export default function App() {
           </button>
           {geo && (
             <button
-              className={guidage ? "on gps" : "gps"}
-              onClick={() => (guidage ? setGuidage(false) : demanderPosition())}
-              aria-label={guidage ? "Arrêter le guidage" : "Me guider depuis ma position"}
+              className={navigation ? "on gps" : "gps"}
+              onClick={() => (navigation ? arreterNavigation() : demarrerNavigation())}
+              aria-label={navigation ? "Arrêter la navigation" : "Me guider depuis ma position"}
             >
-              📍<span className="txt"> {guidage ? "Arrêter" : "Me guider"}</span>
+              📍<span className="txt"> {navigation ? "Arrêter" : "Me guider"}</span>
             </button>
           )}
         </div>
 
-        {guidage && (position || !auto.current) && (
-          <div className="guidage">
-            {erreurGps && !position ? (
-              <p className="guidage-etat">{erreurGps}</p>
-            ) : !position ? (
-              <p className="guidage-etat">Recherche de votre position…</p>
-            ) : surSite ? (
-              <>
-                <strong>📍 Vous êtes dans la foire</strong>
-                <span>{zoneActive ? `Suivez le trajet bleu vers ${standActif ? `le stand ${standActif.numero}` : `« ${zoneActive.nom} »`}.` : "Choisissez un pavillon ou un stand : le trajet partira de votre position."}</span>
-              </>
-            ) : route && suivi ? (
-              <>
-                <strong>
-                  {mode === "voiture" ? "🚗" : "🚶"} {suivi.metres >= 1000 ? `${(suivi.metres / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(suivi.metres / 10) * 10} m`}
-                  {" · ≈ "}{Math.max(1, Math.round((route.secondes * suivi.metres) / Math.max(1, route.metres) / 60))} min
-                </strong>
-                <span>jusqu'à l'entrée principale de la FIDAK</span>
-              </>
-            ) : (
-              <p className="guidage-etat">{erreurRoute ? "Itinéraire indisponible (réseau ?). Nouvel essai en cours…" : "Calcul de l'itinéraire…"}</p>
-            )}
-            {position && (
-              <div className="guidage-actions">
-                {!surSite && (
-                  <div className="modes">
-                    <button className={mode === "voiture" ? "on" : ""} onClick={() => setMode("voiture")}>🚗 Voiture</button>
-                    <button className={mode === "pied" ? "on" : ""} onClick={() => setMode("pied")}>🚶 À pied</button>
-                  </div>
-                )}
-                {!suivre && (
-                  <button className="demarrer" onClick={() => { setSuivre(true); setMoiToken((t) => t + 1); }}>
-                    ▶ {apercuToken > 0 || surSite ? "Suivre ma position" : "Démarrer"}
-                  </button>
-                )}
-              </div>
-            )}
-            {route && !surSite && <small>Itinéraire © contributeurs OpenStreetMap</small>}
-          </div>
-        )}
+        {barreNavigation}
 
         {vue === "satellite" && (
           <div className="attribution">Imagerie satellite © Esri, Maxar, Earthstar Geographics</div>
@@ -485,6 +511,7 @@ export default function App() {
             </div>
             <p>Exposant : non attribué</p>
             {infoTrajet}
+            {boutonItineraire}
           </div>
         )}
 
@@ -500,6 +527,7 @@ export default function App() {
             ) : null}
             {zoneActive.description && <p>{zoneActive.description}</p>}
             {infoTrajet}
+            {boutonItineraire}
             {standsZone.length > 0 && (
               <>
                 <button className="deplier" onClick={() => setGrilleOuverte((o) => !o)} aria-expanded={grilleOuverte}>

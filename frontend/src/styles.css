@@ -214,29 +214,49 @@ button { font: inherit; cursor: pointer; }
   box-shadow: 0 0 0 0 #1d4ed880, 0 2px 6px #0006; animation: moi 1.8s infinite;
 }
 @keyframes moi { 70% { box-shadow: 0 0 0 16px #1d4ed800, 0 2px 6px #0006; } 100% { box-shadow: 0 0 0 0 #1d4ed800, 0 2px 6px #0006; } }
-.guidage {
-  z-index: 100; position: absolute; top: 64px; right: 16px; width: 290px; padding: 12px 14px;
-  display: flex; flex-direction: column; gap: 3px;
-  background: #fff; border-radius: 14px; box-shadow: 0 10px 30px #0000002a; font-size: 12px; color: #374151;
-}
-.guidage strong { font-size: 16px; color: #111827; }
-.guidage-etat { margin: 0; font-size: 13px; }
-.guidage small { color: #9ca3af; font-size: 10px; margin-top: 4px; }
-.guidage-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-.modes { display: flex; background: #f3f4f6; border-radius: 8px; padding: 2px; }
-.modes button { border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; font-size: 12px; }
-.modes button.on { background: #fff; box-shadow: 0 1px 3px #0002; font-weight: 600; }
-.demarrer {
-  flex: 1; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; padding: 7px 10px;
-  font-size: 13px; font-weight: 600;
-}
-@media (max-width: 800px) {
-  .guidage { top: 58px; right: 10px; left: 10px; width: auto; }
-}
 .outils .ico { display: none; }
 @media (max-width: 800px) {
   .outils button { padding: 7px 9px; font-size: 12px; }
   .outils .ico { display: inline; font-size: 15px; line-height: 1; }
   .outils .txt { display: none; }
-  .guidage { top: 104px; }
 }
+
+/* Bouton « Itinéraire » de la fiche */
+.itineraire {
+  width: 100%; margin-top: 10px; border: 0; border-radius: 10px; background: #0AAD47; color: #fff;
+  padding: 10px 12px; font-size: 14px; font-weight: 700;
+}
+
+/* Mode navigation : carte + filtres + barre de guidage */
+.app.nav .fiche, .app.nav .astuce { display: none; }
+.nav-barre {
+  z-index: 110; position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+  width: min(460px, calc(100% - 20px)); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  background: #fff; border-radius: 16px; box-shadow: 0 10px 30px #0000002e;
+}
+.nav-info { display: flex; flex-direction: column; gap: 2px; }
+.nav-info strong { font-size: 18px; color: #111827; }
+.nav-info .nav-attente { font-size: 14px; font-weight: 600; color: #374151; }
+.nav-info span { font-size: 13px; color: #6b7280; }
+.nav-actions { display: flex; gap: 6px; align-items: stretch; }
+.nav-suivre { border: 0; border-radius: 9px; background: #eff6ff; color: #1d4ed8; padding: 8px 10px; font-weight: 600; font-size: 13px; }
+.nav-arreter {
+  flex: 1; border: 0; border-radius: 9px; background: #dc2626; color: #fff; padding: 9px 10px;
+  font-weight: 700; font-size: 14px;
+}
+.nav-barre small { color: #9ca3af; font-size: 10px; }
+.modes button { font-size: 15px; }
+
+@media (max-width: 800px) {
+  /* Site choisi : la liste s'efface, la fiche prend sa place en bas. */
+  .app.choisi, .app.nav { --feuille: 0px !important; }
+  .app.choisi .panneau, .app.nav .panneau { display: none; }
+  /* Navigation : seuls la carte, les filtres et la barre restent. */
+  .app.nav .outils, .app.nav .logo-mobile { display: none; }
+  .app.nav .barre-filtres { top: 10px; }
+  .nav-barre { bottom: 12px; }
+  .app.nav .attribution { bottom: auto; top: 54px; }
+}
+.modes { display: flex; background: #f3f4f6; border-radius: 9px; padding: 2px; }
+.modes button { border: 0; background: transparent; padding: 6px 10px; border-radius: 7px; }
+.modes button.on { background: #fff; box-shadow: 0 1px 3px #0002; }
