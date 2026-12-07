@@ -279,3 +279,6 @@ export function calculerItineraire(
   const metres = px * metresParPx;
   return { points, metres, minutes: metres / 75 }; // 4,5 km/h
 }
+
+/** Le point (pixels du plan) est-il dans l'enceinte de la foire ? */
+export const dansEnceinte = (p: Pt) => dansPolygone(p, ENCEINTE);

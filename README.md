@@ -76,6 +76,16 @@ Le calcul se trouve dans `frontend/src/itineraire.ts`. C'est un A* sur une grill
 
 Les portes des pavillons ne figurent pas sur le plan. On entre donc par le côté le plus proche.
 
+## Guidage GPS depuis Dakar
+
+Le bouton **📍 Me guider** suit la position du téléphone en temps réel (`navigator.geolocation.watchPosition`, HTTPS obligatoire) et passe en vue satellite :
+
+- **Hors de la foire** : itinéraire par les rues jusqu'à l'entrée principale (🚗 voiture ou 🚶 à pied), calculé par OSRM sur les serveurs OpenStreetMap de FOSSGIS (`routing.openstreetmap.de`, gratuit, sans clé). La partie déjà parcourue disparaît ; la route est recalculée si l'on s'en écarte de plus de 50 m (au plus une requête toutes les 8 s). Les coordonnées GPS sont envoyées à ce service pour le calcul.
+- **Dans la foire** : le trajet à pied vers le pavillon ou le stand choisi part de la position, et non plus de l'entrée.
+- **▶ Suivre ma position** : la caméra se place derrière le point bleu, orientée vers la suite du trajet. Toucher la carte arrête le suivi.
+
+Conversion GPS ↔ plan : `frontend/src/geoloc.ts` (même calage `geo` que la vue satellite). Pour tester sans GPS : `?pos=14.6683,-17.4319` simule une position.
+
 ## Déploiement
 
 Chaque push sur `main` lance le workflow `.github/workflows/pages.yml`. Il construit le front et le publie sur GitHub Pages.

@@ -205,3 +205,38 @@ button { font: inherit; cursor: pointer; }
     padding: 5px 9px; background: #ffffffee; border-radius: 10px; box-shadow: 0 3px 12px #0000001a;
   }
 }
+
+/* Guidage GPS */
+.outils button.gps { color: #1d4ed8; font-weight: 600; }
+.outils button.gps.on { background: #1d4ed8; color: #fff; }
+.moi {
+  width: 16px; height: 16px; border-radius: 50%; background: #1d4ed8; border: 3px solid #fff;
+  box-shadow: 0 0 0 0 #1d4ed880, 0 2px 6px #0006; animation: moi 1.8s infinite;
+}
+@keyframes moi { 70% { box-shadow: 0 0 0 16px #1d4ed800, 0 2px 6px #0006; } 100% { box-shadow: 0 0 0 0 #1d4ed800, 0 2px 6px #0006; } }
+.guidage {
+  z-index: 100; position: absolute; top: 64px; right: 16px; width: 290px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 3px;
+  background: #fff; border-radius: 14px; box-shadow: 0 10px 30px #0000002a; font-size: 12px; color: #374151;
+}
+.guidage strong { font-size: 16px; color: #111827; }
+.guidage-etat { margin: 0; font-size: 13px; }
+.guidage small { color: #9ca3af; font-size: 10px; margin-top: 4px; }
+.guidage-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.modes { display: flex; background: #f3f4f6; border-radius: 8px; padding: 2px; }
+.modes button { border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; font-size: 12px; }
+.modes button.on { background: #fff; box-shadow: 0 1px 3px #0002; font-weight: 600; }
+.demarrer {
+  flex: 1; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; padding: 7px 10px;
+  font-size: 13px; font-weight: 600;
+}
+@media (max-width: 800px) {
+  .guidage { top: 58px; right: 10px; left: 10px; width: auto; }
+}
+.outils .ico { display: none; }
+@media (max-width: 800px) {
+  .outils button { padding: 7px 9px; font-size: 12px; }
+  .outils .ico { display: inline; font-size: 15px; line-height: 1; }
+  .outils .txt { display: none; }
+  .guidage { top: 104px; }
+}
