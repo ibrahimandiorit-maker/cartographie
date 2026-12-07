@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type CameraControlsImpl from "camera-controls";
 import Scene from "./Scene";
-import { CATEGORIES, type Carte, type Categorie } from "./types";
+import { CATEGORIES, type Carte, type Categorie, type Vue } from "./types";
+import { calculerItineraire, construireGrille } from "./itineraire";
 
 const normaliser = (s: string) =>
   s.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().trim();
@@ -17,7 +18,9 @@ export default function App() {
   const [selection, setSelection] = useState<string | null>(params.get("zone"));
   const [standSel, setStandSel] = useState<string | null>(params.get("stand"));
   const [survol, setSurvol] = useState<string | null>(null);
-  const [vue, setVue] = useState<"3d" | "2d">("3d");
+  const vueInitiale = params.get("vue");
+  const [vue, setVue] = useState<Vue>(vueInitiale === "2d" || vueInitiale === "satellite" ? vueInitiale : "3d");
+  const [trajetToken, setTrajetToken] = useState(0);
   const [resetToken, setResetToken] = useState(0);
   const camRef = useRef<CameraControlsImpl | null>(null);
   const [astuce, setAstuce] = useState(true);
@@ -77,6 +80,31 @@ export default function App() {
     () => (carte && zoneActive ? carte.stands.filter((s) => s.zone === zoneActive.id) : []),
     [carte, zoneActive],
   );
+  // Trajet à pied depuis l'entrée principale jusqu'au stand ou à la zone choisie.
+  const grille = useMemo(() => (carte ? construireGrille(carte) : null), [carte]);
+  const itineraire = useMemo(() => {
+    if (!carte || !grille || !zoneActive) return null;
+    const entree = carte.zones.find((z) => z.categorie === "entree" && z.point);
+    if (!entree?.point || zoneActive.id === entree.id) return null;
+    let arrivee: [number, number];
+    if (standActif) arrivee = [standActif.x, standActif.y];
+    else if (zoneActive.point) arrivee = zoneActive.point;
+    else {
+      const f = zoneActive.forme!;
+      arrivee = [f.reduce((a, p) => a + p[0], 0) / f.length, f.reduce((a, p) => a + p[1], 0) / f.length];
+    }
+    return calculerItineraire(grille, entree.point, arrivee, zoneActive.id, carte.plan.geo?.metres_par_px ?? 0.416);
+  }, [carte, grille, zoneActive, standActif]);
+  const infoTrajet = itineraire && (
+    <div className="trajet">
+      <div>
+        <strong>🚶 {Math.round(itineraire.metres / 10) * 10} m · ≈ {Math.max(1, Math.round(itineraire.minutes))} min à pied</strong>
+        <span>depuis l'entrée principale</span>
+      </div>
+      {vue !== "2d" && <button onClick={() => setTrajetToken((t) => t + 1)}>▶ Revoir</button>}
+    </div>
+  );
+
   const nomZone = (id: string) => carte?.zones.find((z) => z.id === id)?.nom ?? id;
 
   useEffect(() => setGrilleOuverte(false), [zoneActive?.id]);
@@ -86,9 +114,10 @@ export default function App() {
     const p = new URLSearchParams();
     if (standSel) p.set("stand", standSel);
     else if (selection) p.set("zone", selection);
+    if (vue !== "3d") p.set("vue", vue);
     const q = p.toString();
     window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
-  }, [selection, standSel]);
+  }, [selection, standSel, vue]);
 
   const choisirZone = (id: string | null) => { setStandSel(null); setSelection(id); };
   const choisirStand = (id: string | null) => {
@@ -183,6 +212,8 @@ export default function App() {
             visibles={visibles}
             vue={vue}
             resetToken={resetToken}
+            itineraire={itineraire?.points ?? null}
+            trajetToken={trajetToken}
             onSelect={choisirZone}
             onSelectStand={choisirStand}
             onSurvol={setSurvol}
@@ -222,8 +253,15 @@ export default function App() {
         <div className="outils">
           <button className={vue === "3d" ? "on" : ""} onClick={() => setVue("3d")}>3D</button>
           <button className={vue === "2d" ? "on" : ""} onClick={() => setVue("2d")}>2D</button>
+          {carte.plan.geo && (
+            <button className={vue === "satellite" ? "on" : ""} onClick={() => setVue("satellite")}>Satellite</button>
+          )}
           <button onClick={() => { choisirZone(null); setResetToken((t) => t + 1); }}>Recentrer</button>
         </div>
+
+        {vue === "satellite" && (
+          <div className="attribution">Imagerie satellite © Esri, Maxar, Earthstar Geographics</div>
+        )}
 
         {standActif && zoneActive && (
           <div className="fiche">
@@ -234,6 +272,7 @@ export default function App() {
               {standActif.surface_m2 ? `${standActif.surface_m2} m²` : "Surface non indiquée sur le plan"}
             </div>
             <p>Exposant : non attribué</p>
+            {infoTrajet}
           </div>
         )}
 
@@ -248,6 +287,7 @@ export default function App() {
               <div className="fiche-surface">{zoneActive.surface_m2.toLocaleString("fr-FR")} m²</div>
             ) : null}
             {zoneActive.description && <p>{zoneActive.description}</p>}
+            {infoTrajet}
             {standsZone.length > 0 && (
               <>
                 <button className="deplier" onClick={() => setGrilleOuverte((o) => !o)} aria-expanded={grilleOuverte}>

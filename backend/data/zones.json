@@ -3,7 +3,8 @@
     "titre": "FIDAK — 34e édition · Plan d'ensemble des pavillons et des aires d'exposition",
     "image": "/plan-fidak-34.png",
     "largeur": 1400,
-    "hauteur": 1307
+    "hauteur": 1307,
+    "geo": { "zoom": 18, "a": 0.660315, "b": -0.28793, "c": 30298258.89, "d": 30774864.62, "metres_par_px": 0.416 }
   },
   "zones": [
     { "id": "pavillon-orange", "nom": "Pavillon Orange", "categorie": "pavillon", "surface_m2": 7000,

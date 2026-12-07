@@ -10,7 +10,7 @@ Plan interactif 3D de la FIDAK, 34e édition : pavillons et aires d'exposition.
   - Données : `backend/data/zones.json`, embarqué dans le binaire. Les coordonnées sont en pixels du plan (image de 1400×1307).
 - `frontend/` : Vite + React + React Three Fiber, sur le port **5180**. `/api` est redirigé vers :8090.
   - Le plan sert de texture au sol : `public/plan-fidak-34.png`, rendu depuis le PDF.
-  - Les zones sont extrudées en 3D. Le survol les met en surbrillance, le clic fait voler la caméra vers la zone et ouvre sa fiche. On trouve aussi la recherche, les filtres par catégorie et une vue 3D/2D.
+  - Les zones sont extrudées en 3D. Le survol les met en surbrillance, le clic ouvre la fiche et montre le trajet depuis l'entrée. On trouve aussi la recherche, les filtres par catégorie et les vues 3D, 2D et satellite.
 
 ## Lancer en local
 
@@ -56,6 +56,25 @@ Pour régénérer les stands, lancez `generer_stands.py <zones.json> <stands.jso
 **API :**
 - `GET /api/stands?zone=…`
 - `GET /api/recherche?q=…`
+
+## Vue satellite
+
+`plan.geo` dans `zones.json` cale le plan sur les tuiles satellite (Web Mercator, imagerie Esri World Imagery chargée par le navigateur, avec attribution affichée). La transformation est une similitude : rotation d'environ −23,6°, 0,416 m par pixel du plan. Pour un pixel du plan (x, y), le pixel global au zoom 18 vaut `(a·x − b·y + c, b·x + a·y + d)`.
+
+Je l'ai ajustée sur 7 points de repère : entrée, grande salle, directions et les quatre grands pavillons. Le contrôle a été fait en superposant le plan à l'image. Si le plan change de cadrage, il faut refaire ce calage.
+
+La vue s'ouvre aussi par l'adresse : `?vue=satellite` ou `?vue=2d`.
+
+## Itinéraire depuis l'entrée
+
+Quand on choisit une zone ou un stand, la carte trace le trajet à pied depuis l'entrée principale. Elle affiche la distance et le temps à 4,5 km/h. En 3D et en satellite, la caméra suit ensuite le trajet jusqu'à la destination. Toucher la carte interrompt cette visite, et le bouton « Revoir » la relance.
+
+Le calcul se trouve dans `frontend/src/itineraire.ts`. C'est un A* sur une grille de 4 px :
+- l'enceinte (`ENCEINTE`) délimite où l'on peut marcher ;
+- les bâtiments sont des obstacles, sauf celui de la destination ;
+- les allées du plan (`ALLEES`) coûtent moins cher, donc les trajets suivent les routes.
+
+Les portes des pavillons ne figurent pas sur le plan. On entre donc par le côté le plus proche.
 
 ## Déploiement
 

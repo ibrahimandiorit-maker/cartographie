@@ -30,6 +30,18 @@ type Plan struct {
 	Image   string `json:"image"`
 	Largeur int    `json:"largeur"`
 	Hauteur int    `json:"hauteur"`
+	// Calage du plan sur l'imagerie satellite (tuiles Web Mercator) :
+	// pixel global au zoom Zoom = (A·x − B·y + C, B·x + A·y + D) pour un pixel (x, y) du plan.
+	Geo *Geo `json:"geo,omitempty"`
+}
+
+type Geo struct {
+	Zoom        int     `json:"zoom"`
+	A           float64 `json:"a"`
+	B           float64 `json:"b"`
+	C           float64 `json:"c"`
+	D           float64 `json:"d"`
+	MetresParPx float64 `json:"metres_par_px"`
 }
 
 type Zone struct {

@@ -30,8 +30,13 @@ export interface Stand {
   surface_m2?: number;
 }
 
+/** Calage plan → tuiles satellite : pixel global (zoom) = (a·x − b·y + c, b·x + a·y + d). */
+export interface Geo { zoom: number; a: number; b: number; c: number; d: number; metres_par_px: number }
+
+export type Vue = "3d" | "2d" | "satellite";
+
 export interface Carte {
-  plan: { titre: string; image: string; largeur: number; hauteur: number };
+  plan: { titre: string; image: string; largeur: number; hauteur: number; geo?: Geo };
   zones: Zone[];
   stands: Stand[];
 }
