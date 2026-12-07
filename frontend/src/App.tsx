@@ -29,7 +29,10 @@ export default function App() {
   // Guidage GPS : position en temps réel, route depuis n'importe où dans Dakar jusqu'à l'entrée.
   // ?pos=lat,lng simule une position (tests, démonstration).
   const posSimulee = params.get("pos");
-  const [guidage, setGuidage] = useState(!!posSimulee);
+  // L'autorisation de localisation est demandée dès l'ouverture (désactivable avec ?gps=0).
+  // Si elle est refusée au démarrage, le guidage s'éteint sans message ; le bouton 📍 le relance.
+  const [guidage, setGuidage] = useState(params.get("gps") !== "0");
+  const auto = useRef(true);
   const [position, setPosition] = useState<{ ll: LatLng; precision: number } | null>(null);
   const [erreurGps, setErreurGps] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("voiture");
@@ -113,12 +116,19 @@ export default function App() {
       setPosition({ ll: [lat, lng], precision: 12 });
       return;
     }
-    if (!("geolocation" in navigator)) { setErreurGps("La géolocalisation n'est pas disponible sur cet appareil."); return; }
+    if (!("geolocation" in navigator)) {
+      if (auto.current) setGuidage(false);
+      else setErreurGps("La géolocalisation n'est pas disponible sur cet appareil.");
+      return;
+    }
     const id = navigator.geolocation.watchPosition(
       (p) => { setErreurGps(null); setPosition({ ll: [p.coords.latitude, p.coords.longitude], precision: p.coords.accuracy }); },
-      (e) => setErreurGps(e.code === 1
-        ? "Autorisez l'accès à votre position pour être guidé."
-        : "Recherche de votre position…"),
+      (e) => {
+        if (e.code === 1 && auto.current) { setGuidage(false); return; }
+        setErreurGps(e.code === 1
+          ? "Autorisez l'accès à votre position dans les réglages du navigateur pour être guidé."
+          : "Recherche de votre position…");
+      },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 },
     );
     return () => navigator.geolocation.clearWatch(id);
@@ -127,8 +137,9 @@ export default function App() {
 
   // En guidage, la vue satellite montre les rues de Dakar.
   useEffect(() => {
-    if (guidage && geo) setVue("satellite");
-  }, [guidage, geo]);
+    if (guidage && geo && position) setVue("satellite");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guidage, geo, !!position]);
 
   // Route jusqu'à l'entrée : calculée au premier point, puis recalculée si l'on s'écarte du tracé
   // (plus de 50 m) ou si l'on change de mode. Au plus une requête toutes les 8 s.
@@ -369,7 +380,7 @@ export default function App() {
           {geo && (
             <button
               className={guidage ? "on gps" : "gps"}
-              onClick={() => setGuidage(!guidage)}
+              onClick={() => { auto.current = false; setGuidage(!guidage); }}
               aria-label={guidage ? "Arrêter le guidage" : "Me guider depuis ma position"}
             >
               📍<span className="txt"> {guidage ? "Arrêter" : "Me guider"}</span>
@@ -377,7 +388,7 @@ export default function App() {
           )}
         </div>
 
-        {guidage && (
+        {guidage && (position || !auto.current) && (
           <div className="guidage">
             {erreurGps && !position ? (
               <p className="guidage-etat">{erreurGps}</p>

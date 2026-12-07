@@ -78,7 +78,7 @@ Les portes des pavillons ne figurent pas sur le plan. On entre donc par le côt�
 
 ## Guidage GPS depuis Dakar
 
-Le bouton **📍 Me guider** suit la position du téléphone en temps réel (`navigator.geolocation.watchPosition`, HTTPS obligatoire) et passe en vue satellite :
+L'autorisation de localisation est demandée dès l'ouverture du site : si elle est accordée, le guidage démarre tout seul ; si elle est refusée, la carte s'ouvre normalement, sans message (`?gps=0` désactive cette demande). Le bouton **📍 Me guider** suit la position du téléphone en temps réel (`navigator.geolocation.watchPosition`, HTTPS obligatoire) et passe en vue satellite :
 
 - **Hors de la foire** : itinéraire par les rues jusqu'à l'entrée principale (🚗 voiture ou 🚶 à pied), calculé par OSRM sur les serveurs OpenStreetMap de FOSSGIS (`routing.openstreetmap.de`, gratuit, sans clé). La partie déjà parcourue disparaît ; la route est recalculée si l'on s'en écarte de plus de 50 m (au plus une requête toutes les 8 s). Les coordonnées GPS sont envoyées à ce service pour le calcul.
 - **Dans la foire** : le trajet à pied vers le pavillon ou le stand choisi part de la position, et non plus de l'entrée.
