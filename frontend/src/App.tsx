@@ -33,6 +33,9 @@ export default function App() {
   // Si elle est refusée au démarrage, le guidage s'éteint sans message ; le bouton 📍 le relance.
   const [guidage, setGuidage] = useState(params.get("gps") !== "0");
   const auto = useRef(true);
+  const [relance, setRelance] = useState(0);
+  /** (Re)demande la position, avec messages visibles (action de l'utilisateur). */
+  const demanderPosition = () => { auto.current = false; setErreurGps(null); setGuidage(true); setRelance((n) => n + 1); };
   const [position, setPosition] = useState<{ ll: LatLng; precision: number } | null>(null);
   const [erreurGps, setErreurGps] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("voiture");
@@ -121,19 +124,40 @@ export default function App() {
       else setErreurGps("La géolocalisation n'est pas disponible sur cet appareil.");
       return;
     }
-    const id = navigator.geolocation.watchPosition(
-      (p) => { setErreurGps(null); setPosition({ ll: [p.coords.latitude, p.coords.longitude], precision: p.coords.accuracy }); },
-      (e) => {
-        if (e.code === 1 && auto.current) { setGuidage(false); return; }
-        setErreurGps(e.code === 1
-          ? "Autorisez l'accès à votre position dans les réglages du navigateur pour être guidé."
-          : "Recherche de votre position…");
-      },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 },
-    );
-    return () => navigator.geolocation.clearWatch(id);
+    let fini = false;
+    let precise = false; // une position GPS précise est arrivée : on ignore les positions approximatives
+    const recue = (p: GeolocationPosition, gps: boolean) => {
+      if (fini || (!gps && precise)) return;
+      if (gps) precise = true;
+      setErreurGps(null);
+      setPosition({ ll: [p.coords.latitude, p.coords.longitude], precision: p.coords.accuracy });
+    };
+    const erreur = (e: GeolocationPositionError) => {
+      if (fini) return;
+      if (e.code === 1 && auto.current) { setGuidage(false); return; }
+      setErreurGps(e.code === 1
+        ? "Accès à la position refusé : autorisez-le dans les réglages du navigateur (icône à gauche de l'adresse)."
+        : "Position introuvable. Vérifiez que la localisation est activée sur l'appareil (sur Mac : Réglages Système › Confidentialité › Service de localisation).");
+    };
+    // Position approximative tout de suite (Wi-Fi, réseau), puis le GPS précis en continu.
+    navigator.geolocation.getCurrentPosition((p) => recue(p, false), () => {}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 });
+    const id = navigator.geolocation.watchPosition((p) => recue(p, true), erreur, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
+    return () => { fini = true; navigator.geolocation.clearWatch(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guidage]);
+  }, [guidage, relance]);
+
+  // Autorisation accordée plus tard (réglages du navigateur) : on récupère la position aussitôt.
+  useEffect(() => {
+    if (posSimulee || !navigator.permissions) return;
+    let statut: PermissionStatus | null = null;
+    const changement = () => { if (statut?.state === "granted") { setGuidage(true); setRelance((n) => n + 1); } };
+    navigator.permissions.query({ name: "geolocation" }).then((p) => {
+      statut = p;
+      p.addEventListener("change", changement);
+    }).catch(() => {});
+    return () => statut?.removeEventListener("change", changement);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // En guidage, la vue satellite montre les rues de Dakar.
   useEffect(() => {
@@ -228,7 +252,7 @@ export default function App() {
         </div>
       )}
       {!position && geo ? (
-        <button onClick={() => { auto.current = false; setGuidage(true); }}>📍 Depuis ma position</button>
+        <button onClick={demanderPosition}>📍 Depuis ma position</button>
       ) : revoir}
     </div>
   );
@@ -398,7 +422,7 @@ export default function App() {
           {geo && (
             <button
               className={guidage ? "on gps" : "gps"}
-              onClick={() => { auto.current = false; setGuidage(!guidage); }}
+              onClick={() => (guidage ? setGuidage(false) : demanderPosition())}
               aria-label={guidage ? "Arrêter le guidage" : "Me guider depuis ma position"}
             >
               📍<span className="txt"> {guidage ? "Arrêter" : "Me guider"}</span>
