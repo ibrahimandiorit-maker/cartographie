@@ -78,3 +78,18 @@ export function resteDeRoute(route: LatLng[], pos: LatLng): { reste: LatLng[]; m
   for (let i = 1; i < reste.length; i++) metres += metresEntre(reste[i - 1], reste[i]);
   return { reste, metres, ecart: bd };
 }
+
+/** Cap (degrés, 0 = nord, sens horaire) pour aller de `a` à `b`. */
+export function capEntre([la1, lo1]: LatLng, [la2, lo2]: LatLng) {
+  const x = (lo2 - lo1) * Math.cos(((la1 + la2) / 2) * (Math.PI / 180)), y = la2 - la1;
+  return ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+}
+
+/** Un cap géographique, exprimé comme direction unitaire dans le repère du plan. */
+export function capVersPlan(geo: Geo, ll: LatLng, deg: number): Pt {
+  const r = (deg * Math.PI) / 180, e = 1e-4;
+  const a = latLngVersPlan(geo, ll);
+  const b = latLngVersPlan(geo, [ll[0] + Math.cos(r) * e, ll[1] + (Math.sin(r) * e) / Math.cos((ll[0] * Math.PI) / 180)]);
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+  return [dx / n, dy / n];
+}

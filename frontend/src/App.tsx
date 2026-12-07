@@ -3,7 +3,7 @@ import type CameraControlsImpl from "camera-controls";
 import Scene from "./Scene";
 import { CATEGORIES, type Carte, type Categorie, type Vue } from "./types";
 import { calculerItineraire, construireGrille, dansEnceinte } from "./itineraire";
-import { calculerRoute, latLngVersPlan, planVersLatLng, resteDeRoute, type LatLng, type Mode, type Route } from "./geoloc";
+import { calculerRoute, capEntre, capVersPlan, latLngVersPlan, metresEntre, planVersLatLng, resteDeRoute, type LatLng, type Mode, type Route } from "./geoloc";
 
 const normaliser = (s: string) =>
   s.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().trim();
@@ -36,6 +36,11 @@ export default function App() {
   const [relance, setRelance] = useState(0);
   /** Mode navigation : plein écran, carte + filtres + barre de guidage. */
   const [navigation, setNavigation] = useState(false);
+  // Cap de la personne : GPS (en mouvement), déplacement mesuré, ou boussole du téléphone.
+  const capGps = useRef<{ deg: number; t: number; vitesse: number } | null>(null);
+  const capBoussole = useRef<{ deg: number; t: number } | null>(null);
+  const ancre = useRef<LatLng | null>(null);
+  const [direction, setDirection] = useState<"bon" | "moyen" | "mauvais" | null>(null);
   /** (Re)demande la position, avec messages visibles (action de l'utilisateur). */
   const demanderPosition = () => { auto.current = false; setErreurGps(null); setGuidage(true); setRelance((n) => n + 1); };
   const [position, setPosition] = useState<{ ll: LatLng; precision: number } | null>(null);
@@ -130,7 +135,18 @@ export default function App() {
     let precise = false; // une position GPS précise est arrivée : on ignore les positions approximatives
     const recue = (p: GeolocationPosition, gps: boolean) => {
       if (fini || (!gps && precise)) return;
-      if (gps) precise = true;
+      if (gps) {
+        precise = true;
+        const c = p.coords, ll: LatLng = [c.latitude, c.longitude];
+        if (c.heading != null && !Number.isNaN(c.heading) && (c.speed ?? 0) > 0.8) {
+          capGps.current = { deg: c.heading, t: Date.now(), vitesse: c.speed ?? 1 };
+        } else if (!ancre.current) {
+          ancre.current = ll;
+        } else if (metresEntre(ancre.current, ll) > 8) {
+          capGps.current = { deg: capEntre(ancre.current, ll), t: Date.now(), vitesse: 1 };
+          ancre.current = ll;
+        }
+      }
       setErreurGps(null);
       setPosition({ ll: [p.coords.latitude, p.coords.longitude], precision: p.coords.accuracy });
     };
@@ -147,6 +163,22 @@ export default function App() {
     return () => { fini = true; navigator.geolocation.clearWatch(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guidage, relance]);
+
+  // Boussole du téléphone (iOS : webkitCompassHeading ; Android : orientation absolue).
+  useEffect(() => {
+    if (!guidage) return;
+    const lire = (e: Event) => {
+      const o = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
+      let deg: number | null = null;
+      if (typeof o.webkitCompassHeading === "number") deg = o.webkitCompassHeading;
+      else if (o.absolute && o.alpha != null) deg = 360 - o.alpha;
+      if (deg == null) return;
+      capBoussole.current = { deg: (deg + (screen.orientation?.angle ?? 0) + 360) % 360, t: Date.now() };
+    };
+    const evt = "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
+    window.addEventListener(evt, lire);
+    return () => window.removeEventListener(evt, lire);
+  }, [guidage]);
 
   // Autorisation accordée plus tard (réglages du navigateur) : on récupère la position aussitôt.
   useEffect(() => {
@@ -215,6 +247,20 @@ export default function App() {
     [suivi, geo, posPlan, entree],
   );
 
+  /** Cap actuel (degrés) : GPS si l'on roule, sinon boussole, sinon dernier déplacement. */
+  const capActuel = () => {
+    const g = capGps.current, b = capBoussole.current, t = Date.now();
+    if (g && t - g.t < 6000 && g.vitesse > 1.5) return g.deg;
+    if (b && t - b.t < 3000) return b.deg;
+    if (g && t - g.t < 20000) return g.deg;
+    return null;
+  };
+  /** Cap de la personne en direction du plan (pour la flèche). */
+  const lireCap = (): [number, number] | null => {
+    const d = capActuel();
+    return d == null || !geo || !position ? null : capVersPlan(geo, position.ll, d);
+  };
+
   const itineraire = useMemo(() => {
     if (!carte || !grille || !zoneActive) return null;
     const depart = surSite && posPlan ? posPlan : entree;
@@ -234,6 +280,9 @@ export default function App() {
   const revoir = vue !== "2d" && <button onClick={() => setTrajetToken((t) => t + 1)}>▶ Revoir</button>;
 
   const demarrerNavigation = () => {
+    // iOS : la boussole demande une autorisation, à obtenir pendant le clic.
+    const DOE = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
+    DOE?.requestPermission?.().catch(() => {});
     if (!position) demanderPosition();
     if (geo) setVue("satellite");
     setNavigation(true);
@@ -286,6 +335,35 @@ export default function App() {
       icone: mode === "voiture" ? "🚗" : "🚶",
     };
   })();
+  // Direction à suivre : ~15 m plus loin sur le chemin, depuis le point le plus proche.
+  const directionAttendue = (): [number, number] | null => {
+    if (!posPlan) return null;
+    const chemin = [...(routePlan ?? []), ...(itineraire?.points ?? [])];
+    if (chemin.length < 2) return null;
+    let k = 0, bd = Infinity;
+    chemin.forEach((p, i) => { const d = (p[0] - posPlan[0]) ** 2 + (p[1] - posPlan[1]) ** 2; if (d < bd) { bd = d; k = i; } });
+    let reste = 15 / (geo?.metres_par_px ?? 0.416), cible = chemin[chemin.length - 1];
+    for (let i = k; i < chemin.length - 1; i++) {
+      const [a, b] = [chemin[i], chemin[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l >= reste) { cible = [a[0] + ((b[0] - a[0]) * reste) / l, a[1] + ((b[1] - a[1]) * reste) / l]; break; }
+      reste -= l;
+    }
+    const dx = cible[0] - posPlan[0], dy = cible[1] - posPlan[1];
+    return Math.hypot(dx, dy) < 1 ? null : [dx, dy];
+  };
+  const mesureRef = useRef({ lireCap, directionAttendue });
+  mesureRef.current = { lireCap, directionAttendue };
+  useEffect(() => {
+    if (!navigation) { setDirection(null); return; }
+    const t = window.setInterval(() => {
+      const v = mesureRef.current.lireCap(), att = mesureRef.current.directionAttendue();
+      if (!v || !att) { setDirection(null); return; }
+      const ecart = Math.abs(((((Math.atan2(v[1], v[0]) - Math.atan2(att[1], att[0])) * 180) / Math.PI + 540) % 360) - 180);
+      setDirection(ecart <= 45 ? "bon" : ecart <= 110 ? "moyen" : "mauvais");
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [navigation]);
+
   const barreNavigation = navigation && (
     <div className="nav-barre">
       <div className="nav-info">
@@ -297,6 +375,11 @@ export default function App() {
           </strong>
         )}
         <span>Vers {destinationNom}</span>
+        {direction && (
+          <span className={`nav-direction ${direction}`}>
+            {direction === "bon" ? "✔ Bonne direction" : direction === "moyen" ? "↪ Corrigez votre direction" : "⛔ Mauvaise direction : faites demi-tour"}
+          </span>
+        )}
       </div>
       <div className="nav-actions">
         {position && !surSite && (
@@ -437,6 +520,8 @@ export default function App() {
             suivre={suivre}
             apercuToken={apercuToken}
             moiToken={moiToken}
+            lireCap={lireCap}
+            direction={navigation ? direction : null}
             onLacher={() => { touche.current = true; setSuivre(false); }}
             trajetToken={trajetToken}
             onSelect={choisirZone}

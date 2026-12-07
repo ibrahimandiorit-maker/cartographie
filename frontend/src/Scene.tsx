@@ -24,6 +24,10 @@ interface Props {
   departIci: boolean;
   /** Position GPS (pixels du plan) et rayon de précision. */
   position: { pt: Pt; precisionPx: number } | null;
+  /** Cap de la personne (direction unitaire dans le plan), lu à chaque image. */
+  lireCap: () => Pt | null;
+  /** La personne va-t-elle dans le bon sens ? (couleur de la flèche) */
+  direction: "bon" | "moyen" | "mauvais" | null;
   /** Route jusqu'à l'entrée (pixels du plan), depuis la position. */
   route: Pt[] | null;
   /** La caméra suit la position. */
@@ -348,8 +352,26 @@ function RouteVille({ carte, points }: { carte: Carte; points: Pt[] }) {
 }
 
 /** Point bleu de la position GPS, avec le cercle de précision. */
-function MaPosition({ carte, pt, precisionPx }: { carte: Carte; pt: Pt; precisionPx: number }) {
+function MaPosition({ carte, pt, precisionPx, lireCap, direction }: {
+  carte: Carte; pt: Pt; precisionPx: number; lireCap: () => Pt | null; direction: Props["direction"];
+}) {
   const [x, z] = versMonde(carte, pt);
+  const fleche = useRef<HTMLDivElement>(null);
+  const lire = useRef(lireCap);
+  lire.current = lireCap;
+  const a = useMemo(() => new THREE.Vector3(), []), b = useMemo(() => new THREE.Vector3(), []);
+  // La flèche tourne avec le cap de la personne ET avec la caméra (angle mesuré à l'écran).
+  useFrame(({ camera, size }) => {
+    const el = fleche.current;
+    if (!el) return;
+    const v = lire.current();
+    if (!v) { el.style.display = "none"; return; }
+    el.style.display = "";
+    a.set(x, 0, z).project(camera);
+    b.set(x + v[0], 0, z + v[1]).project(camera);
+    const sx = (b.x - a.x) * size.width, sy = -(b.y - a.y) * size.height;
+    el.style.transform = `rotate(${(Math.atan2(sx, -sy) * 180) / Math.PI}deg)`;
+  });
   return (
     <group position={[x, 0, z]}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.7} renderOrder={9}>
@@ -357,7 +379,10 @@ function MaPosition({ carte, pt, precisionPx }: { carte: Carte; pt: Pt; precisio
         <meshBasicMaterial color="#2563eb" transparent opacity={0.16} depthWrite={false} />
       </mesh>
       <Html center zIndexRange={[40, 30]} pointerEvents="none">
-        <div className="moi" />
+        <div className="moi-conteneur">
+          <div ref={fleche} className={`moi-cap ${direction ?? ""}`} style={{ display: "none" }}><span /></div>
+          <div className="moi" />
+        </div>
       </Html>
     </group>
   );
@@ -691,7 +716,7 @@ export default function Scene(props: Props) {
       {props.vue === "satellite" && carte.plan.geo ? <SolSatellite carte={carte} geo={carte.plan.geo} portee={etendue} ici={props.position?.pt ?? null} /> : <Sol carte={carte} />}
       {props.itineraire && props.itineraire.length > 1 && <Trajet carte={carte} points={props.itineraire} etiquette={!props.position} />}
       {props.route && props.route.length > 1 && <RouteVille carte={carte} points={props.route} />}
-      {props.position && <MaPosition carte={carte} pt={props.position.pt} precisionPx={props.position.precisionPx} />}
+      {props.position && <MaPosition carte={carte} pt={props.position.pt} precisionPx={props.position.precisionPx} lireCap={props.lireCap} direction={props.direction} />}
       {pret &&
         carte.zones.map((z) => {
           const commun = {

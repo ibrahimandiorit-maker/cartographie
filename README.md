@@ -84,6 +84,8 @@ L'autorisation de localisation est demandée dès l'ouverture du site : si elle 
 - **Dans la foire** : le trajet à pied vers le pavillon ou le stand choisi part de la position, et non plus de l'entrée.
 - **▶ Suivre ma position** : la caméra se place derrière le point bleu, orientée vers la suite du trajet. Toucher la carte arrête le suivi.
 
+- **Flèche de direction** sur le point bleu. Le cap vient du GPS quand on roule, sinon de la boussole du téléphone (sur iOS, l'autorisation est demandée au clic sur « Itinéraire »), sinon du dernier déplacement de plus de 8 m. Il est comparé à la direction du chemin, 15 m plus loin : vert = bonne direction (écart ≤ 45°), orange = à corriger (≤ 110°), rouge = demi-tour.
+
 Conversion GPS ↔ plan : `frontend/src/geoloc.ts` (même calage `geo` que la vue satellite). Pour tester sans GPS : `?pos=14.6683,-17.4319` simule une position.
 
 ## Déploiement

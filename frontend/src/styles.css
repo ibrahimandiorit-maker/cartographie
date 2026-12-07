@@ -270,3 +270,20 @@ button { font: inherit; cursor: pointer; }
 .modes { display: flex; background: #f3f4f6; border-radius: 9px; padding: 2px; }
 .modes button { border: 0; background: transparent; padding: 6px 10px; border-radius: 7px; }
 .modes button.on { background: #fff; box-shadow: 0 1px 3px #0002; }
+
+/* Flèche de direction sur la position */
+.moi-conteneur { position: relative; width: 64px; height: 64px; display: grid; place-items: center; }
+.moi-conteneur .moi { position: relative; z-index: 2; }
+.moi-cap { position: absolute; inset: 0; transition: transform 0.15s linear; }
+.moi-cap span {
+  position: absolute; left: 50%; top: 2px; width: 22px; height: 20px; transform: translateX(-50%);
+  background: #1d4ed8; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+  filter: drop-shadow(0 0 2px #fff);
+}
+.moi-cap.bon span { background: #0AAD47; }
+.moi-cap.moyen span { background: #f59e0b; }
+.moi-cap.mauvais span { background: #dc2626; }
+.nav-direction { font-weight: 700; font-size: 13px; margin-top: 2px; }
+.nav-direction.bon { color: #0a8f3c; }
+.nav-direction.moyen { color: #b45309; }
+.nav-direction.mauvais { color: #dc2626; }
