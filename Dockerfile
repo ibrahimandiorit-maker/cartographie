@@ -21,5 +21,6 @@ COPY --from=back /cartographie /cartographie
 COPY --from=front /src/frontend/dist /site
 ENV PORT=8080 STATIC_DIR=/site
 EXPOSE 8080
-USER nonroot:nonroot
+# UID numérique : Kubernetes (runAsNonRoot) doit pouvoir vérifier que ce n'est pas root.
+USER 65532:65532
 ENTRYPOINT ["/cartographie"]
