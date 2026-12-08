@@ -24,9 +24,10 @@ build-and-push:
   before_script:
     - apk add --no-cache aws-cli
     - aws ecr get-login-password --region eu-west-1 | docker login --username AWS --password-stdin $ECR_REGISTRY
-    # Premier build : le dépôt ECR est créé s'il n'existe pas encore.
-    - aws ecr describe-repositories --region eu-west-1 --repository-names $IMAGE_NAME >/dev/null 2>&1
-      || aws ecr create-repository --region eu-west-1 --repository-name $IMAGE_NAME --image-scanning-configuration scanOnPush=true
+    # Le dépôt ECR dakargo/cartographie doit exister : le compte CI (admin-lingeer) n'a pas le droit
+    # ecr:CreateRepository. On tente quand même de le créer, sans bloquer si c'est refusé.
+    - aws ecr create-repository --region eu-west-1 --repository-name $IMAGE_NAME --image-scanning-configuration scanOnPush=true >/dev/null 2>&1
+      || echo "Dépôt ECR $IMAGE_NAME non créé par la CI (déjà existant ou droits insuffisants)."
   script:
     - IMAGE_TAG=develop-$CI_COMMIT_SHORT_SHA
     - docker build --platform linux/amd64 -t $ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG .
