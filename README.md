@@ -89,6 +89,13 @@ L'autorisation de localisation est demandée dès l'ouverture du site : si elle 
 
 Conversion GPS ↔ plan : `frontend/src/geoloc.ts` (même calage `geo` que la vue satellite). Pour tester sans GPS : `?pos=14.6683,-17.4319` simule une position.
 
+## Déploiement sur fidak.dakargo.org (EKS, comme les autres services DakarGo)
+
+- Repo GitLab `cartographie` (groupe `dakar-go-26`). Un push sur `develop` construit l'image Docker `dakargo/cartographie` (ECR), puis met à jour `charts-k8s/preprod/cartographie/`. ArgoCD déploie ensuite la préprod.
+- La prod passe par la promotion habituelle (`charts-k8s/scripts/promouvoir.sh cartographie`), puis par une merge request dans charts-k8s.
+- L'image contient l'API Go et le site construit, servi par le même binaire (`STATIC_DIR`), sur le port 8080.
+- Construire en local : `docker build --platform linux/amd64 -t cartographie .`
+
 ## Déploiement
 
 Chaque push sur `main` lance le workflow `.github/workflows/pages.yml`. Il construit le front et le publie sur GitHub Pages.

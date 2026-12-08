@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -131,6 +132,11 @@ func main() {
 		writeJSON(w, http.StatusOK, res)
 	})
 
+	// Site (frontend construit) : servi par le même service quand STATIC_DIR est défini (image Docker).
+	if dir := os.Getenv("STATIC_DIR"); dir != "" {
+		mux.Handle("GET /", site(dir))
+	}
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8090"
@@ -170,4 +176,24 @@ func normaliser(s string) string {
 	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
 	out, _, _ := transform.String(t, strings.ToLower(strings.TrimSpace(s)))
 	return out
+}
+
+// site sert les fichiers du frontend. Les fichiers de assets/ (nom avec empreinte) sont mis en cache
+// un an ; index.html jamais, pour que chaque déploiement soit vu aussitôt. Chemin inconnu : index.html.
+func site(dir string) http.Handler {
+	fichiers := http.FileServer(http.Dir(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		chemin := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
+		if info, err := os.Stat(chemin); err != nil || info.IsDir() {
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=300")
+		}
+		fichiers.ServeHTTP(w, r)
+	})
 }
