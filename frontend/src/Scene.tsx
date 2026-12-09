@@ -28,8 +28,6 @@ interface Props {
   lireCap: () => Pt | null;
   /** La personne va-t-elle dans le bon sens ? (couleur de la flèche) */
   direction: "bon" | "moyen" | "mauvais" | null;
-  /** Route jusqu'à l'entrée (pixels du plan), depuis la position. */
-  route: Pt[] | null;
   /** La caméra suit la position. */
   suivre: boolean;
   /** Incrémenté : vue d'ensemble position → destination. */
@@ -65,10 +63,8 @@ const TUILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Image
  * Une dalle d'imagerie satellite : les tuiles Web Mercator d'un rectangle (zoom donné) sont
  * dessinées dans un canvas, puis posées au sol grâce au calage plan ↔ satellite.
  */
-function DalleSatellite({ carte, geo, zoom, marge, y, ordre, autour }: {
+function DalleSatellite({ carte, geo, zoom, marge, y, ordre }: {
   carte: Carte; geo: Geo; zoom: number; marge: number; y: number; ordre: number;
-  /** Centre de la dalle (pixels du plan) ; par défaut, le plan entier. */
-  autour?: Pt;
 }) {
   const { texture, geometrie } = useMemo(() => {
     const f = 2 ** (geo.zoom - zoom); // pixels au zoom du calage par pixel de ce zoom
@@ -78,7 +74,7 @@ function DalleSatellite({ carte, geo, zoom, marge, y, ordre, autour }: {
       return [(geo.a * u + geo.b * v) / det, (-geo.b * u + geo.a * v) / det];
     };
     const W = carte.plan.largeur, H = carte.plan.hauteur;
-    const coins = (autour ? [autour] : ([[0, 0], [W, 0], [W, H], [0, H]] as Pt[])).map(versGlobal);
+    const coins = ([[0, 0], [W, 0], [W, H], [0, H]] as Pt[]).map(versGlobal);
     const gxs = coins.map((p) => p[0]), gys = coins.map((p) => p[1]);
     const tx0 = Math.floor((Math.min(...gxs) - marge) / f / 256), tx1 = Math.floor((Math.max(...gxs) + marge) / f / 256);
     const ty0 = Math.floor((Math.min(...gys) - marge) / f / 256), ty1 = Math.floor((Math.max(...gys) + marge) / f / 256);
@@ -115,7 +111,7 @@ function DalleSatellite({ carte, geo, zoom, marge, y, ordre, autour }: {
     geometrie.computeVertexNormals();
     return { texture, geometrie };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carte, geo, zoom, marge, y, autour?.[0], autour?.[1]]);
+  }, [carte, geo, zoom, marge, y]);
   useEffect(() => () => { texture.dispose(); geometrie.dispose(); }, [texture, geometrie]);
   return (
     <mesh geometry={geometrie} renderOrder={ordre}>
@@ -124,23 +120,12 @@ function DalleSatellite({ carte, geo, zoom, marge, y, ordre, autour }: {
   );
 }
 
-function SolSatellite({ carte, geo, portee, ici }: { carte: Carte; geo: Geo; portee: number; ici: Pt | null }) {
-  // En ville, image détaillée (zoom 17) autour de la personne ; recentrée tous les ~250 m.
-  const pas = 600;
-  const autour: Pt | null = ici && (Math.abs(ici[0] - carte.plan.largeur / 2) > carte.plan.largeur || Math.abs(ici[1] - carte.plan.hauteur / 2) > carte.plan.hauteur)
-    ? [Math.round(ici[0] / pas) * pas, Math.round(ici[1] / pas) * pas]
-    : null;
-  // Guidage depuis la ville : une dalle plus large (zoom 12, ~40 m par pixel) couvre toute la route.
-  const margeVille = portee > PORTEE_SITE
-    ? Math.min(160000, Math.ceil(((portee / ECHELLE) * Math.hypot(geo.a, geo.b)) / 20000) * 20000 + 10000)
-    : 0;
+function SolSatellite({ carte, geo }: { carte: Carte; geo: Geo }) {
   return (
     <group>
-      {margeVille > 0 && <DalleSatellite carte={carte} geo={geo} zoom={12} marge={margeVille} y={-0.12} ordre={-12} />}
       {/* Les quartiers autour (zoom 15, ~4 km), puis le site en détail (zoom 18). */}
       <DalleSatellite carte={carte} geo={geo} zoom={15} marge={9000} y={-0.08} ordre={-11} />
       <DalleSatellite carte={carte} geo={geo} zoom={18} marge={250} y={-0.02} ordre={-10} />
-      {autour && <DalleSatellite carte={carte} geo={geo} zoom={17} marge={1400} y={-0.04} ordre={-9} autour={autour} />}
     </group>
   );
 }
@@ -337,20 +322,6 @@ function Trajet({ carte, points, etiquette }: { carte: Carte; points: Pt[]; etiq
   );
 }
 
-/** Route par les rues de Dakar jusqu'à l'entrée : trait bleu plein, liseré blanc. */
-function RouteVille({ carte, points }: { carte: Carte; points: Pt[] }) {
-  const [fond, trait] = useMemo(() => {
-    const a = (y: number) => points.map((p) => { const [x, z] = versMonde(carte, p); return new THREE.Vector3(x, y, z); });
-    return [a(0.5), a(0.6)];
-  }, [carte, points]);
-  return (
-    <group>
-      <Line points={fond} color="#ffffff" lineWidth={11} depthWrite={false} renderOrder={7} />
-      <Line points={trait} color="#1d4ed8" lineWidth={7} depthWrite={false} renderOrder={8} />
-    </group>
-  );
-}
-
 /** Point bleu de la position GPS, avec le cercle de précision. */
 function MaPosition({ carte, pt, precisionPx, lireCap, direction }: {
   carte: Carte; pt: Pt; precisionPx: number; lireCap: () => Pt | null; direction: Props["direction"];
@@ -388,17 +359,8 @@ function MaPosition({ carte, pt, precisionPx, lireCap, direction }: {
   );
 }
 
-/** Demi-côté (unités monde) de la zone où la caméra peut aller : le site, ou toute la route. */
+/** Demi-côté (unités monde) de la zone où la caméra peut aller : le site. */
 const PORTEE_SITE = 85;
-function portee(carte: Carte, pts: Pt[]): number {
-  let m = PORTEE_SITE;
-  for (const p of pts) {
-    const [x, z] = versMonde(carte, p);
-    m = Math.max(m, Math.abs(x) + 40, Math.abs(z) + 40);
-  }
-  // Paliers : on ne recharge pas l'imagerie à chaque mètre parcouru.
-  return m > PORTEE_SITE ? Math.ceil(m / 200) * 200 : m;
-}
 
 /** Caméra de la visite : derrière le marcheur, en hauteur, le regard un peu en avant. */
 const RECUL = 26, AVANCE = 10, HAUTEUR_VISITE = 22;
@@ -420,9 +382,9 @@ function pointA(pts: THREE.Vector3[], cumul: number[], s: number): THREE.Vector3
 
 function Controles({
   carte, selection, standSel, vue, resetToken, camRef, cadrage, itineraire, trajetToken,
-  position, route, suivre, apercuToken, moiToken, onLacher, etendue,
+  position, suivre, apercuToken, moiToken, onLacher, etendue,
 }: Pick<Props, "carte" | "selection" | "standSel" | "vue" | "resetToken" | "camRef" | "cadrage" | "itineraire" | "trajetToken"
-  | "position" | "route" | "suivre" | "apercuToken" | "moiToken" | "onLacher"> & { etendue: number }) {
+  | "position" | "suivre" | "apercuToken" | "moiToken" | "onLacher"> & { etendue: number }) {
   const ref = useRef<CameraControlsImpl>(null);
   // Visite guidée : la caméra part de l'entrée et suit le trajet jusqu'à la destination.
   const visite = useRef<{ pts: THREE.Vector3[]; cumul: number[]; s: number; vitesse: number; attente: number; fin: () => void } | null>(null);
@@ -531,8 +493,6 @@ function Controles({
 
   const lancerVisite = () => {
     const c = ref.current;
-    // Hors de la foire, avec la position : vue d'ensemble de tout le chemin depuis la personne.
-    if (c && position && route && route.length > 1) return apercu();
     if (!c || !itineraire || itineraire.length < 2) return false;
     const pts = itineraire.map((p) => { const [x, z] = versMonde(carte, p); return new THREE.Vector3(x, 0, z); });
     const cumul = [0];
@@ -569,11 +529,11 @@ function Controles({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trajetToken]);
 
-  // Guidage GPS : chemin restant depuis la position (route en ville, puis trajet à pied).
-  const chemin = useMemo(() => {
-    const pts = [...(route ?? []), ...(itineraire ?? [])];
-    return pts.map((p) => { const [x, z] = versMonde(carte, p); return new THREE.Vector3(x, 0, z); });
-  }, [carte, route, itineraire]);
+  // Guidage GPS dans la foire : chemin à pied restant depuis la position.
+  const chemin = useMemo(
+    () => (itineraire ?? []).map((p) => { const [x, z] = versMonde(carte, p); return new THREE.Vector3(x, 0, z); }),
+    [carte, itineraire],
+  );
 
   // Vue d'ensemble : la position et tout le chemin jusqu'à la destination.
   const apercu = () => {
@@ -688,10 +648,7 @@ export default function Scene(props: Props) {
     return id && carte.stands.some((s) => s.zone === id) ? id : null;
   }, [carte, selection, standSel]);
   const standsOuverts = useMemo(() => carte.stands.filter((s) => s.zone === ouverte), [carte, ouverte]);
-  const etendue = useMemo(
-    () => portee(carte, [...(props.route ?? []), ...(props.position ? [props.position.pt] : [])]),
-    [carte, props.route, props.position],
-  );
+  const etendue = PORTEE_SITE;
 
   return (
     <Canvas
@@ -713,9 +670,8 @@ export default function Scene(props: Props) {
         shadow-camera-top={90}
         shadow-camera-bottom={-90}
       />
-      {props.vue === "satellite" && carte.plan.geo ? <SolSatellite carte={carte} geo={carte.plan.geo} portee={etendue} ici={props.position?.pt ?? null} /> : <Sol carte={carte} />}
+      {props.vue === "satellite" && carte.plan.geo ? <SolSatellite carte={carte} geo={carte.plan.geo} /> : <Sol carte={carte} />}
       {props.itineraire && props.itineraire.length > 1 && <Trajet carte={carte} points={props.itineraire} etiquette={!props.position} />}
-      {props.route && props.route.length > 1 && <RouteVille carte={carte} points={props.route} />}
       {props.position && <MaPosition carte={carte} pt={props.position.pt} precisionPx={props.position.precisionPx} lireCap={props.lireCap} direction={props.direction} />}
       {pret &&
         carte.zones.map((z) => {
@@ -741,7 +697,7 @@ export default function Scene(props: Props) {
         <Stands carte={carte} stands={standsOuverts} standSel={standSel} onSelectStand={onSelectStand} />
       )}
       <Controles carte={carte} selection={selection} standSel={standSel} vue={props.vue} resetToken={props.resetToken} camRef={props.camRef} cadrage={props.cadrage} itineraire={props.itineraire} trajetToken={props.trajetToken}
-        position={props.position} route={props.route} suivre={props.suivre} apercuToken={props.apercuToken}
+        position={props.position} suivre={props.suivre} apercuToken={props.apercuToken}
         moiToken={props.moiToken} onLacher={props.onLacher} etendue={etendue} />
     </Canvas>
   );

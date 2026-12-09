@@ -3,7 +3,7 @@ import type CameraControlsImpl from "camera-controls";
 import Scene from "./Scene";
 import { CATEGORIES, type Carte, type Categorie, type Vue } from "./types";
 import { calculerItineraire, construireGrille, dansEnceinte } from "./itineraire";
-import { calculerRoute, capEntre, capVersPlan, latLngVersPlan, metresEntre, planVersLatLng, resteDeRoute, type LatLng, type Mode, type Route } from "./geoloc";
+import { capEntre, capVersPlan, latLngVersPlan, metresEntre, type LatLng } from "./geoloc";
 
 const normaliser = (s: string) =>
   s.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().trim();
@@ -29,7 +29,8 @@ export default function App() {
   const camRef = useRef<CameraControlsImpl | null>(null);
   const [astuce, setAstuce] = useState(true);
 
-  // Guidage GPS : position en temps réel, route depuis n'importe où dans Dakar jusqu'à l'entrée.
+  // Guidage à l'intérieur de la foire : le trajet part de l'entrée principale, ou de la position GPS
+  // de la personne dès qu'elle est dans l'enceinte (pas de guidage routier dans la ville).
   // ?pos=lat,lng simule une position (tests, démonstration).
   const posSimulee = params.get("pos");
   // L'autorisation de localisation est demandée dès l'ouverture (désactivable avec ?gps=0).
@@ -48,13 +49,9 @@ export default function App() {
   const demanderPosition = () => { auto.current = false; setErreurGps(null); setGuidage(true); setRelance((n) => n + 1); };
   const [position, setPosition] = useState<{ ll: LatLng; precision: number } | null>(null);
   const [erreurGps, setErreurGps] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>("voiture");
-  const [route, setRoute] = useState<Route | null>(null);
-  const [erreurRoute, setErreurRoute] = useState(false);
   const [suivre, setSuivre] = useState(false);
   const [apercuToken, setApercuToken] = useState(0);
   const [moiToken, setMoiToken] = useState(0);
-  const requete = useRef<{ ll: LatLng; t: number; mode: Mode; enCours: boolean } | null>(null);
 
   // Mobile : la liste est une feuille en bas de l'écran, repliée par défaut,
   // qu'on tire vers le haut jusqu'à la moitié de l'écran.
@@ -120,8 +117,7 @@ export default function App() {
 
   useEffect(() => {
     if (!guidage) {
-      setPosition(null); setRoute(null); setErreurGps(null); setErreurRoute(false); setSuivre(false);
-      requete.current = null;
+      setPosition(null); setErreurGps(null); setSuivre(false);
       return;
     }
     if (posSimulee) {
@@ -197,35 +193,13 @@ export default function App() {
   }, []);
 
 
-  // Route jusqu'à l'entrée : calculée au premier point, puis recalculée si l'on s'écarte du tracé
-  // (plus de 50 m) ou si l'on change de mode. Au plus une requête toutes les 8 s.
   const navRef = useRef(navigation);
   navRef.current = navigation;
-  const routeRef = useRef(route);
-  routeRef.current = route;
-  useEffect(() => {
-    if (!guidage || !position || !geo || !entree || surSite) return;
-    const r = requete.current;
-    if (r?.enCours) return;
-    const memeMode = r?.mode === mode;
-    const ecart = routeRef.current && memeMode ? resteDeRoute(routeRef.current.points, position.ll).ecart : Infinity;
-    if (memeMode && ecart < 50) return;
-    if (memeMode && Date.now() - r!.t < 8000) return;
-    const premiere = !routeRef.current;
-    requete.current = { ll: position.ll, t: Date.now(), mode, enCours: true };
-    calculerRoute(position.ll, planVersLatLng(geo, entree), mode)
-      .then((nouvelle) => {
-        setRoute(nouvelle); setErreurRoute(false);
-        if (premiere && navRef.current) setApercuToken((t) => t + 1);
-      })
-      .catch(() => setErreurRoute(true))
-      .finally(() => { if (requete.current) requete.current.enCours = false; });
-  }, [guidage, position, geo, entree, surSite, mode]);
 
-  // Arrivé sur le site : on oublie la route, le trajet à pied part de la position.
+  // Entrée dans la foire pendant la navigation : le trajet part désormais de la position.
   const dejaSurSite = useRef(false);
   useEffect(() => {
-    if (surSite && !dejaSurSite.current) { setRoute(null); if (navRef.current) setApercuToken((t) => t + 1); }
+    if (surSite && !dejaSurSite.current && navRef.current) setApercuToken((t) => t + 1);
     dejaSurSite.current = surSite;
   }, [surSite]);
 
@@ -241,15 +215,6 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [apercuToken]);
 
-  const suivi = useMemo(
-    () => (route && position && !surSite ? resteDeRoute(route.points, position.ll) : null),
-    [route, position, surSite],
-  );
-  const routePlan = useMemo(
-    () => (suivi && geo && posPlan && entree ? [posPlan, ...suivi.reste.map((ll) => latLngVersPlan(geo, ll)), entree] : null),
-    [suivi, geo, posPlan, entree],
-  );
-
   /** Cap actuel (degrés) : GPS si l'on roule, sinon boussole, sinon dernier déplacement. */
   const capActuel = () => {
     const g = capGps.current, b = capBoussole.current, t = Date.now();
@@ -261,7 +226,7 @@ export default function App() {
   /** Cap de la personne en direction du plan (pour la flèche). */
   const lireCap = (): [number, number] | null => {
     const d = capActuel();
-    return d == null || !geo || !position ? null : capVersPlan(geo, position.ll, d);
+    return d == null || !geo || !position || !surSite ? null : capVersPlan(geo, position.ll, d);
   };
 
   const itineraire = useMemo(() => {
@@ -277,7 +242,7 @@ export default function App() {
     }
     return calculerItineraire(grille, depart, arrivee, zoneActive.id, carte.plan.geo?.metres_par_px ?? 0.416);
   }, [carte, grille, zoneActive, standActif, surSite, posPlan, entree]);
-  // Hors de la foire avec la position : trajet complet depuis la personne (route + marche dans la foire).
+  // Position connue mais hors de l'enceinte : le trajet part de l'entrée principale.
   const horsSite = guidage && !!position && !surSite;
   const kmOuM = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(m / 10) * 10} m`);
   const revoir = vue !== "2d" && <button onClick={() => setTrajetToken((t) => t + 1)}>▶ Revoir</button>;
@@ -290,7 +255,9 @@ export default function App() {
     if (geo) setVue("satellite");
     setNavigation(true);
     setFeuille(FEUILLE_MIN);
-    if (position) setApercuToken((t) => t + 1); // sinon : dès que la route arrive
+    // Dans la foire : vue d'ensemble puis suivi de la position. Sinon : parcours depuis l'entrée.
+    if (surSite) setApercuToken((t) => t + 1);
+    else setTrajetToken((t) => t + 1);
   };
   const arreterNavigation = () => {
     setNavigation(false);
@@ -301,22 +268,10 @@ export default function App() {
   };
   const infoTrajet = itineraire && (
     <div className="trajet">
-      {horsSite && route && suivi ? (
-        <div>
-          <strong>
-            {mode === "voiture" ? "🚗" : "🚶"} {kmOuM(suivi.metres + itineraire.metres)} · ≈{" "}
-            {Math.max(1, Math.round((route.secondes * suivi.metres) / Math.max(1, route.metres) / 60 + itineraire.minutes))} min
-          </strong>
-          <span>depuis votre position (dont {kmOuM(itineraire.metres)} à pied dans la foire)</span>
-        </div>
-      ) : horsSite ? (
-        <div><strong>Calcul depuis votre position…</strong></div>
-      ) : (
-        <div>
-          <strong>🚶 {kmOuM(itineraire.metres)} · ≈ {Math.max(1, Math.round(itineraire.minutes))} min à pied</strong>
-          <span>{surSite ? "depuis votre position" : "depuis l'entrée principale"}</span>
-        </div>
-      )}
+      <div>
+        <strong>🚶 {kmOuM(itineraire.metres)} · ≈ {Math.max(1, Math.round(itineraire.minutes))} min à pied</strong>
+        <span>{surSite ? "depuis votre position" : horsSite ? "depuis l'entrée principale (vous n'êtes pas encore dans la foire)" : "depuis l'entrée principale"}</span>
+      </div>
       {revoir}
     </div>
   );
@@ -326,22 +281,11 @@ export default function App() {
 
   // Barre de navigation : ce qui reste à parcourir, mode, recentrer, arrêter.
   const destinationNom = standActif ? `Stand ${standActif.numero}` : zoneActive?.nom ?? "Entrée principale de la FIDAK";
-  const resteNav = (() => {
-    if (!position) return null;
-    const marche = itineraire ?? null;
-    if (surSite) return marche ? { metres: marche.metres, minutes: marche.minutes, icone: "🚶" } : null;
-    if (!route || !suivi) return null;
-    const minutesRoute = (route.secondes * suivi.metres) / Math.max(1, route.metres) / 60;
-    return {
-      metres: suivi.metres + (marche?.metres ?? 0),
-      minutes: minutesRoute + (marche?.minutes ?? 0),
-      icone: mode === "voiture" ? "🚗" : "🚶",
-    };
-  })();
+  const resteNav = itineraire ? { metres: itineraire.metres, minutes: itineraire.minutes } : null;
   // Direction à suivre : ~15 m plus loin sur le chemin, depuis le point le plus proche.
   const directionAttendue = (): [number, number] | null => {
-    if (!posPlan) return null;
-    const chemin = [...(routePlan ?? []), ...(itineraire?.points ?? [])];
+    if (!posPlan || !surSite) return null;
+    const chemin = itineraire?.points ?? [];
     if (chemin.length < 2) return null;
     let k = 0, bd = Infinity;
     chemin.forEach((p, i) => { const d = (p[0] - posPlan[0]) ** 2 + (p[1] - posPlan[1]) ** 2; if (d < bd) { bd = d; k = i; } });
@@ -371,13 +315,20 @@ export default function App() {
     <div className="nav-barre">
       <div className="nav-info">
         {resteNav ? (
-          <strong>{resteNav.icone} {kmOuM(resteNav.metres)} · ≈ {Math.max(1, Math.round(resteNav.minutes))} min</strong>
+          <strong>🚶 {kmOuM(resteNav.metres)} · ≈ {Math.max(1, Math.round(resteNav.minutes))} min</strong>
         ) : (
           <strong className="nav-attente">
-            {erreurGps && !position ? erreurGps : !position ? "Recherche de votre position…" : erreurRoute ? "Itinéraire indisponible, nouvel essai…" : "Calcul de l'itinéraire…"}
+            {zoneActive ? "Vous êtes à l'entrée principale" : "Choisissez une destination"}
           </strong>
         )}
-        <span>Vers {destinationNom}</span>
+        <span>Vers {destinationNom} · {surSite ? "depuis votre position" : "depuis l'entrée principale"}</span>
+        {!surSite && (
+          <span className="nav-hors">
+            {erreurGps && !position ? erreurGps
+              : !position ? "Recherche de votre position… le guidage en direct démarre dans la foire."
+              : "Vous n'êtes pas encore dans la foire : rendez-vous à l'entrée principale, le guidage en direct prendra le relais."}
+          </span>
+        )}
         {direction && (
           <span className={`nav-direction ${direction}`}>
             {direction === "bon" ? "✔ Bonne direction" : direction === "moyen" ? "↪ Corrigez votre direction" : "⛔ Mauvaise direction : faites demi-tour"}
@@ -385,18 +336,11 @@ export default function App() {
         )}
       </div>
       <div className="nav-actions">
-        {position && !surSite && (
-          <div className="modes">
-            <button className={mode === "voiture" ? "on" : ""} onClick={() => setMode("voiture")} aria-label="En voiture">🚗</button>
-            <button className={mode === "pied" ? "on" : ""} onClick={() => setMode("pied")} aria-label="À pied">🚶</button>
-          </div>
-        )}
-        {position && !suivre && (
+        {surSite && !suivre && (
           <button className="nav-suivre" onClick={() => { setSuivre(true); setMoiToken((t) => t + 1); }}>◎ Me suivre</button>
         )}
         <button className="nav-arreter" onClick={arreterNavigation}>Arrêter la navigation</button>
       </div>
-      {route && !surSite && <small>Itinéraire © contributeurs OpenStreetMap</small>}
     </div>
   );
 
@@ -518,8 +462,7 @@ export default function App() {
             resetToken={resetToken}
             itineraire={itineraire?.points ?? null}
             departIci={surSite}
-            position={posPlan && position ? { pt: posPlan, precisionPx: position.precision / (geo?.metres_par_px ?? 0.416) } : null}
-            route={navigation ? routePlan : null}
+            position={surSite && posPlan && position ? { pt: posPlan, precisionPx: position.precision / (geo?.metres_par_px ?? 0.416) } : null}
             suivre={suivre}
             apercuToken={apercuToken}
             moiToken={moiToken}

@@ -248,14 +248,13 @@ button { font: inherit; cursor: pointer; }
 .nav-info strong { font-size: 18px; color: #111827; }
 .nav-info .nav-attente { font-size: 14px; font-weight: 600; color: #374151; }
 .nav-info span { font-size: 13px; color: #6b7280; }
+.nav-info .nav-hors { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 12px; }
 .nav-actions { display: flex; gap: 6px; align-items: stretch; }
 .nav-suivre { border: 0; border-radius: 9px; background: #eff6ff; color: #1d4ed8; padding: 8px 10px; font-weight: 600; font-size: 13px; }
 .nav-arreter {
   flex: 1; border: 0; border-radius: 9px; background: #dc2626; color: #fff; padding: 9px 10px;
   font-weight: 700; font-size: 14px;
 }
-.nav-barre small { color: #9ca3af; font-size: 10px; }
-.modes button { font-size: 15px; }
 
 @media (max-width: 800px) {
   /* Site choisi : la liste s'efface, la fiche prend sa place en bas. */
@@ -267,9 +266,6 @@ button { font: inherit; cursor: pointer; }
   .nav-barre { bottom: 12px; }
   .app.nav .attribution { bottom: auto; top: 54px; }
 }
-.modes { display: flex; background: #f3f4f6; border-radius: 9px; padding: 2px; }
-.modes button { border: 0; background: transparent; padding: 6px 10px; border-radius: 7px; }
-.modes button.on { background: #fff; box-shadow: 0 1px 3px #0002; }
 
 /* Flèche de direction sur la position */
 .moi-conteneur { position: relative; width: 88px; height: 88px; display: grid; place-items: center; }

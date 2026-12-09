@@ -77,17 +77,16 @@ Le calcul se trouve dans `frontend/src/itineraire.ts`. C'est un A* sur une grill
 
 Les portes des pavillons ne figurent pas sur le plan. On entre donc par le côté le plus proche.
 
-## Guidage GPS depuis Dakar
+## Navigation dans la foire
 
-L'autorisation de localisation est demandée dès l'ouverture du site : si elle est accordée, le guidage démarre tout seul ; si elle est refusée, la carte s'ouvre normalement, sans message (`?gps=0` désactive cette demande). Le bouton **📍 Me guider** suit la position du téléphone en temps réel (`navigator.geolocation.watchPosition`, HTTPS obligatoire) et passe en vue satellite :
+La navigation se fait uniquement à l'intérieur de la foire (pas de guidage routier dans Dakar). L'autorisation de localisation est demandée dès l'ouverture du site ; si elle est refusée, la carte s'ouvre normalement, sans message (`?gps=0` désactive cette demande). « 🧭 Itinéraire » (ou **📍 Me guider**) passe en vue satellite et affiche le trajet à pied vers le pavillon ou le stand choisi :
 
-- **Hors de la foire** : itinéraire par les rues jusqu'à l'entrée principale (🚗 voiture ou 🚶 à pied), calculé par OSRM sur les serveurs OpenStreetMap de FOSSGIS (`routing.openstreetmap.de`, gratuit, sans clé). La partie déjà parcourue disparaît ; la route est recalculée si l'on s'en écarte de plus de 50 m (au plus une requête toutes les 8 s). Les coordonnées GPS sont envoyées à ce service pour le calcul.
-- **Dans la foire** : le trajet à pied vers le pavillon ou le stand choisi part de la position, et non plus de l'entrée.
-- **▶ Suivre ma position** : la caméra se place derrière le point bleu, orientée vers la suite du trajet. Toucher la carte arrête le suivi.
+- **Hors de l'enceinte, ou sans position** : le trajet part de l'**entrée principale**, la seule entrée du site sur le plan d'ensemble. La caméra parcourt le trajet. Un message invite à se rendre à l'entrée, et la position n'est pas affichée.
+- **Dans l'enceinte** : le trajet part de la position du téléphone, suivie en temps réel (`navigator.geolocation.watchPosition`, HTTPS obligatoire). En arrivant dans la foire pendant la navigation, le guidage bascule tout seul sur la position.
+- **◎ Me suivre** : la caméra se place derrière le point bleu, orientée vers la suite du trajet. Toucher la carte arrête le suivi.
+- **Flèche de direction** sur le point bleu. Le cap vient du GPS en mouvement, sinon de la boussole du téléphone (sur iOS, l'autorisation est demandée au clic sur « Itinéraire »), sinon du dernier déplacement de plus de 8 m. Il est comparé à la direction du chemin 15 m plus loin : vert = bonne direction (écart ≤ 45°), orange = à corriger (≤ 110°), rouge = demi-tour.
 
-- **Flèche de direction** sur le point bleu. Le cap vient du GPS quand on roule, sinon de la boussole du téléphone (sur iOS, l'autorisation est demandée au clic sur « Itinéraire »), sinon du dernier déplacement de plus de 8 m. Il est comparé à la direction du chemin, 15 m plus loin : vert = bonne direction (écart ≤ 45°), orange = à corriger (≤ 110°), rouge = demi-tour.
-
-Conversion GPS ↔ plan : `frontend/src/geoloc.ts` (même calage `geo` que la vue satellite). Pour tester sans GPS : `?pos=14.6683,-17.4319` simule une position.
+Conversion GPS → plan : `frontend/src/geoloc.ts` (même calage `geo` que la vue satellite). Aucune position n'est envoyée à un service extérieur. Pour tester sans GPS : `?pos=14.745058,-17.465027` simule une position dans la foire.
 
 ## Déploiement sur fidak.dakargo.org (EKS, comme les autres services DakarGo)
 
