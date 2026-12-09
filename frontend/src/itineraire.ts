@@ -12,7 +12,7 @@ const CASE = 4;
  * Enceinte praticable (pixels du plan) : le périphérique intérieur de la foire,
  * plus la partie ouest (hangars, parking 3). Relevé sur le plan et vérifié sur l'image satellite.
  */
-const ENCEINTE: Pt[] = [
+export const ENCEINTE: Pt[] = [
   [505, 30], [600, 52], [900, 58], [1060, 85], [1200, 150], [1300, 250], [1360, 400],
   [1372, 560], [1368, 720], [1330, 900], [1250, 1060], [1130, 1190], [1000, 1268],
   [800, 1290], [640, 1250], [540, 1150], [470, 1000], [440, 935], [30, 935], [30, 560],

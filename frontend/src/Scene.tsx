@@ -4,6 +4,7 @@ import { CameraControls, Edges, Html, Line, useTexture } from "@react-three/drei
 import * as THREE from "three";
 import CameraControlsImpl from "camera-controls";
 import { actionClavier, naviguer } from "./navigation";
+import { ENCEINTE } from "./itineraire";
 import { CATEGORIES, ECHELLE, type Carte, type Geo, type Stand, type Vue, type Zone } from "./types";
 
 type Pt = [number, number];
@@ -123,9 +124,52 @@ function DalleSatellite({ carte, geo, zoom, marge, y, ordre }: {
 function SolSatellite({ carte, geo }: { carte: Carte; geo: Geo }) {
   return (
     <group>
-      {/* Les quartiers autour (zoom 15, ~4 km), puis le site en détail (zoom 18). */}
-      <DalleSatellite carte={carte} geo={geo} zoom={15} marge={9000} y={-0.08} ordre={-11} />
-      <DalleSatellite carte={carte} geo={geo} zoom={18} marge={250} y={-0.02} ordre={-10} />
+      {/* Le site seul, en détail (zoom 18) : les alentours sont masqués (voir Contour). */}
+      <DalleSatellite carte={carte} geo={geo} zoom={18} marge={120} y={-0.02} ordre={-10} />
+    </group>
+  );
+}
+
+/** Fond autour de la foire : seule l'enceinte est visible, comme un plan de salon. */
+const FOND = "#eef2f6";
+/** Marge autour de l'enceinte (pixels du plan, ~17 m) pour ne rien couper en bordure. */
+const MARGE_CONTOUR = 40;
+
+/** Contour de l'enceinte agrandi de `d` pixels (décalage des côtés, sommets en onglet). */
+function elargir(poly: Pt[], d: number): Pt[] {
+  // Sens du polygone (aire signée) : les normales doivent pointer vers l'extérieur.
+  let aire = 0;
+  poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; aire += p[0] * q[1] - q[0] * p[1]; });
+  const sens = aire > 0 ? -1 : 1;
+  const normale = (a: Pt, b: Pt): Pt => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    return [(sens * dy) / l, (-sens * dx) / l];
+  };
+  return poly.map((p, i) => {
+    const prec = poly[(i - 1 + poly.length) % poly.length], suiv = poly[(i + 1) % poly.length];
+    const n1 = normale(prec, p), n2 = normale(p, suiv);
+    const k = d / Math.max(0.35, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
+    return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k];
+  });
+}
+
+/** Masque tout ce qui est hors de la foire (plan ou satellite) et trace le contour de l'enceinte. */
+function Contour({ carte }: { carte: Carte }) {
+  const { masque, bord } = useMemo(() => {
+    const pts = elargir(ENCEINTE, MARGE_CONTOUR).map((p) => versMonde(carte, p));
+    const L = 20000;
+    // Dessiné dans le plan XY puis couché (comme les bâtiments) : y de la forme = -Z du monde.
+    const forme = new THREE.Shape([[-L, -L], [L, -L], [L, L], [-L, L]].map(([x, y]) => new THREE.Vector2(x, y)));
+    forme.holes.push(new THREE.Path(pts.map(([x, z]) => new THREE.Vector2(x, -z))));
+    const bord = [...pts, pts[0]].map(([x, z]) => new THREE.Vector3(x, 0.12, z));
+    return { masque: new THREE.ShapeGeometry(forme), bord };
+  }, [carte]);
+  return (
+    <group>
+      <mesh geometry={masque} rotation-x={-Math.PI / 2} position-y={0.06} renderOrder={1}>
+        <meshBasicMaterial color={FOND} depthWrite={false} polygonOffset polygonOffsetFactor={-2} toneMapped={false} />
+      </mesh>
+      <Line points={bord} color="#0AAD47" lineWidth={3} depthWrite={false} renderOrder={2} />
     </group>
   );
 }
@@ -141,7 +185,7 @@ function Sol({ carte }: { carte: Carte }) {
     <group>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.05} receiveShadow>
         <planeGeometry args={[w * 3, h * 3]} />
-        <meshStandardMaterial color="#e9edf2" />
+        <meshStandardMaterial color={FOND} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[w, h]} />
@@ -657,8 +701,8 @@ export default function Scene(props: Props) {
       onPointerMissed={() => onSelect(null)}
       onCreated={() => setPret(true)}
     >
-      <color attach="background" args={["#dfe7f0"]} />
-      <fog attach="fog" args={["#dfe7f0", etendue * 2.6, etendue * 6.1]} />
+      <color attach="background" args={[FOND]} />
+      <fog attach="fog" args={[FOND, etendue * 2.6, etendue * 6.1]} />
       <hemisphereLight args={["#ffffff", "#b9c3cf", 0.9]} />
       <directionalLight
         position={[-60, 120, 60]}
@@ -671,6 +715,7 @@ export default function Scene(props: Props) {
         shadow-camera-bottom={-90}
       />
       {props.vue === "satellite" && carte.plan.geo ? <SolSatellite carte={carte} geo={carte.plan.geo} /> : <Sol carte={carte} />}
+      <Contour carte={carte} />
       {props.itineraire && props.itineraire.length > 1 && <Trajet carte={carte} points={props.itineraire} etiquette={!props.position} />}
       {props.position && <MaPosition carte={carte} pt={props.position.pt} precisionPx={props.position.precisionPx} lireCap={props.lireCap} direction={props.direction} />}
       {pret &&

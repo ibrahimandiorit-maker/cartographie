@@ -77,6 +77,10 @@ Le calcul se trouve dans `frontend/src/itineraire.ts`. C'est un A* sur une grill
 
 Les portes des pavillons ne figurent pas sur le plan. On entre donc par le côté le plus proche.
 
+## Affichage limité à la foire
+
+Comme un plan de salon, la carte ne montre que l'enceinte de la foire : tout ce qui est au-delà (reste du plan, quartiers sur l'image satellite) est masqué par un fond uni, et l'enceinte est soulignée d'un contour vert DakarGo. Le contour est `ENCEINTE` (`frontend/src/itineraire.ts`), élargi d'environ 17 m pour ne rien couper en bordure (`Contour` dans `frontend/src/Scene.tsx`).
+
 ## Navigation dans la foire
 
 La navigation se fait uniquement à l'intérieur de la foire (pas de guidage routier dans Dakar). L'autorisation de localisation est demandée dès l'ouverture du site ; si elle est refusée, la carte s'ouvre normalement, sans message (`?gps=0` désactive cette demande). « 🧭 Itinéraire » (ou **📍 Me guider**) passe en vue satellite et affiche le trajet à pied vers le pavillon ou le stand choisi :
