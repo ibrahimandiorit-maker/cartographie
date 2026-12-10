@@ -337,22 +337,25 @@ function Stands({
   );
 }
 
-/** Le trajet au sol : un ruban bleu en pointillés qui avance vers la destination. */
+/** Le trajet au sol : petits tirets bleus (bordés de blanc) qui défilent vers la destination. */
+const TIRET = 0.7; // longueur d'un tiret (m)
+const ESPACE = 0.7;
 function Trajet({ carte, points, etiquette }: { carte: Carte; points: Pt[]; etiquette: boolean }) {
   const [fond, monde] = useMemo(() => {
     const a = (y: number) => points.map((p) => { const [x, z] = versMonde(carte, p); return new THREE.Vector3(x, y, z); });
     return [a(0.3), a(0.45)];
   }, [carte, points]);
   const ref = useRef<any>(null);
+  const bord = useRef<any>(null);
   useFrame((_, dt) => {
-    const m = ref.current?.material;
-    if (m) m.dashOffset -= dt * 3;
+    // Le liseré blanc suit exactement les tirets bleus.
+    for (const l of [ref.current, bord.current]) if (l?.material) l.material.dashOffset -= dt * 2;
   });
   const debut = monde[0];
   return (
     <group>
-      <Line points={fond} color="#ffffff" lineWidth={10} transparent opacity={0.9} depthWrite={false} renderOrder={5} />
-      <Line ref={ref} points={monde} color="#2563eb" lineWidth={6} dashed dashSize={1.6} gapSize={0.9} depthWrite={false} renderOrder={6} />
+      <Line ref={bord} points={fond} color="#ffffff" lineWidth={8} dashed dashSize={TIRET} gapSize={ESPACE} depthWrite={false} renderOrder={5} />
+      <Line ref={ref} points={monde} color="#2563eb" lineWidth={5} dashed dashSize={TIRET} gapSize={ESPACE} depthWrite={false} renderOrder={6} />
       {etiquette && (
         <Html position={[debut.x, 3.5, debut.z]} center zIndexRange={[30, 20]} pointerEvents="none">
           <div className="etiquette depart"><DoorOpen size={13} aria-hidden="true" /> Entrée principale</div>
@@ -624,33 +627,31 @@ function Controles({
   const cadrerRef = useRef(cadrerDestination);
   cadrerRef.current = cadrerDestination;
 
-  const lancerVisite = () => {
+  /**
+   * Cadre tout le trajet (départ → destination) sans toucher à l'orientation : seuls la cible et la
+   * distance changent, la carte ne tourne pas.
+   */
+  const cadrerTrajet = () => {
     const c = ref.current;
     if (!c || !itineraire || itineraire.length < 2) return false;
-    const pts = itineraire.map((p) => { const [x, z] = versMonde(carte, p); return new THREE.Vector3(x, 0, z); });
-    const cumul = [0];
-    for (let i = 1; i < pts.length; i++) cumul.push(cumul[i - 1] + pts[i].distanceTo(pts[i - 1]));
-    const total = cumul[cumul.length - 1];
-    // Entre 3 et 7 secondes de trajet, quelle que soit la distance.
-    const duree = Math.min(7, Math.max(3, total / 22));
-    visite.current = { pts, cumul, s: 0, vitesse: total / duree, attente: 1.1, fin: () => cadrerRef.current() };
-    const p0 = pointA(pts, cumul, -RECUL), cible = pointA(pts, cumul, AVANCE);
-    c.setLookAt(p0.x, HAUTEUR_VISITE, p0.z, cible.x, 0, cible.z, true);
+    const pts = itineraire.map((p) => versMonde(carte, p));
+    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    const rayon = Math.max(12, Math.hypot(x1 - x0, z1 - z0) / 2);
+    visite.current = null;
+    c.moveTo((x0 + x1) / 2, 0, (z0 + z1) / 2, true);
+    c.dollyTo(c.getDistanceToFitSphere(rayon) * 1.05, true);
     return true;
   };
 
-  // Nouvelle destination (autre zone) : visite depuis l'entrée. Autre stand de la même zone : simple vol.
+  // Nouvelle destination : le trajet est tracé et cadré tout de suite (sans visite ni rotation).
   const zoneDest = standSel ? carte.stands.find((s) => s.id === standSel)?.zone ?? null : selection;
   const derniereZone = useRef<string | null>(null);
   useEffect(() => {
     const nouvelle = zoneDest !== derniereZone.current;
     derniereZone.current = zoneDest;
-    if (nouvelle || vue === "2d") {
-      visite.current = null;
-      if (nouvelle && vue !== "2d" && lancerVisite()) return;
-    } else if (visite.current) {
-      return; // visite en cours : elle se terminera sur la nouvelle destination
-    }
+    visite.current = null;
+    if (nouvelle && cadrerTrajet()) return;
     cadrerDestination();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carte, selection, standSel, vue]);
@@ -658,7 +659,7 @@ function Controles({
   // « Revoir le trajet ».
   useEffect(() => {
     if (trajetToken === 0) return;
-    if (vue === "2d" || !lancerVisite()) cadrerDestination();
+    if (!cadrerTrajet()) cadrerDestination();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trajetToken]);
 

@@ -247,7 +247,6 @@ export default function App() {
   // Position connue mais hors de l'enceinte : le trajet part de l'entrée principale.
   const horsSite = guidage && !!position && !surSite;
   const kmOuM = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(m / 10) * 10} m`);
-  const revoir = vue !== "2d" && <button onClick={() => setTrajetToken((t) => t + 1)}>▶ Revoir</button>;
 
   const demarrerNavigation = () => {
     // iOS : la boussole demande une autorisation, à obtenir pendant le clic.
@@ -274,7 +273,6 @@ export default function App() {
         <strong><Footprints size={16} aria-hidden="true" /> {kmOuM(itineraire.metres)} · ≈ {Math.max(1, Math.round(itineraire.minutes))} min à pied</strong>
         <span>{surSite ? "depuis votre position" : horsSite ? "depuis l'entrée principale (vous n'êtes pas encore dans la foire)" : "depuis l'entrée principale"}</span>
       </div>
-      {revoir}
     </div>
   );
   const boutonItineraire = (
