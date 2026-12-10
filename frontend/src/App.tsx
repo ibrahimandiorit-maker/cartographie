@@ -1,6 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type CameraControlsImpl from "camera-controls";
 import Scene from "./Scene";
+import { CircleCheck, CornerUpRight, Crosshair, Footprints, LocateFixed, Navigation, OctagonX } from "lucide-react";
+import { IconeCategorie } from "./icones";
 import { CATEGORIES, type Carte, type Categorie, type Vue } from "./types";
 import { calculerItineraire, construireGrille, dansEnceinte } from "./itineraire";
 import { capEntre, capVersPlan, latLngVersPlan, metresEntre, type LatLng } from "./geoloc";
@@ -269,14 +271,14 @@ export default function App() {
   const infoTrajet = itineraire && (
     <div className="trajet">
       <div>
-        <strong>🚶 {kmOuM(itineraire.metres)} · ≈ {Math.max(1, Math.round(itineraire.minutes))} min à pied</strong>
+        <strong><Footprints size={16} aria-hidden="true" /> {kmOuM(itineraire.metres)} · ≈ {Math.max(1, Math.round(itineraire.minutes))} min à pied</strong>
         <span>{surSite ? "depuis votre position" : horsSite ? "depuis l'entrée principale (vous n'êtes pas encore dans la foire)" : "depuis l'entrée principale"}</span>
       </div>
       {revoir}
     </div>
   );
   const boutonItineraire = (
-    <button className="itineraire" onClick={demarrerNavigation}>🧭 Itinéraire</button>
+    <button className="itineraire" onClick={demarrerNavigation}><Navigation size={16} aria-hidden="true" /> Itinéraire</button>
   );
 
   // Barre de navigation : ce qui reste à parcourir, mode, recentrer, arrêter.
@@ -315,7 +317,7 @@ export default function App() {
     <div className="nav-barre">
       <div className="nav-info">
         {resteNav ? (
-          <strong>🚶 {kmOuM(resteNav.metres)} · ≈ {Math.max(1, Math.round(resteNav.minutes))} min</strong>
+          <strong><Footprints size={18} aria-hidden="true" /> {kmOuM(resteNav.metres)} · ≈ {Math.max(1, Math.round(resteNav.minutes))} min</strong>
         ) : (
           <strong className="nav-attente">
             {zoneActive ? "Vous êtes à l'entrée principale" : "Choisissez une destination"}
@@ -331,13 +333,15 @@ export default function App() {
         )}
         {direction && (
           <span className={`nav-direction ${direction}`}>
-            {direction === "bon" ? "✔ Bonne direction" : direction === "moyen" ? "↪ Corrigez votre direction" : "⛔ Mauvaise direction : faites demi-tour"}
+            {direction === "bon" ? <><CircleCheck size={14} aria-hidden="true" /> Bonne direction</>
+              : direction === "moyen" ? <><CornerUpRight size={14} aria-hidden="true" /> Corrigez votre direction</>
+              : <><OctagonX size={14} aria-hidden="true" /> Mauvaise direction : faites demi-tour</>}
           </span>
         )}
       </div>
       <div className="nav-actions">
         {surSite && !suivre && (
-          <button className="nav-suivre" onClick={() => { setSuivre(true); setMoiToken((t) => t + 1); }}>◎ Me suivre</button>
+          <button className="nav-suivre" onClick={() => { setSuivre(true); setMoiToken((t) => t + 1); }}><LocateFixed size={15} aria-hidden="true" /> Me suivre</button>
         )}
         <button className="nav-arreter" onClick={arreterNavigation}>Arrêter la navigation</button>
       </div>
@@ -497,7 +501,7 @@ export default function App() {
                 setFiltre(filtre === c ? null : c);
               }}
             >
-              <span className="icone">{CATEGORIES[c].icone}</span>
+              <span className="icone"><IconeCategorie categorie={c} /></span>
               {CATEGORIES[c].label}
               <span className="compte">{carte.zones.filter((z) => z.categorie === c).length}</span>
             </button>
@@ -517,7 +521,7 @@ export default function App() {
             <button className={vue === "satellite" ? "on" : ""} onClick={() => setVue("satellite")}>Satellite</button>
           )}
           <button onClick={() => { choisirZone(null); setResetToken((t) => t + 1); }} aria-label="Recentrer">
-            <span className="ico">⌖</span><span className="txt">Recentrer</span>
+            <span className="ico"><Crosshair size={15} aria-hidden="true" /></span><span className="txt">Recentrer</span>
           </button>
           {geo && (
             <button
@@ -525,7 +529,7 @@ export default function App() {
               onClick={() => (navigation ? arreterNavigation() : demarrerNavigation())}
               aria-label={navigation ? "Arrêter la navigation" : "Me guider depuis ma position"}
             >
-              📍<span className="txt"> {navigation ? "Arrêter" : "Me guider"}</span>
+              <LocateFixed size={15} aria-hidden="true" /><span className="txt"> {navigation ? "Arrêter" : "Me guider"}</span>
             </button>
           )}
         </div>

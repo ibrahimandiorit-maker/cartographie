@@ -77,6 +77,13 @@ Le calcul se trouve dans `frontend/src/itineraire.ts`. C'est un A* sur une grill
 
 Les portes des pavillons ne figurent pas sur le plan. On entre donc par le côté le plus proche.
 
+## Commandes de la carte et icônes
+
+- **Souris** : glisser = se déplacer ; molette = zoom vers le curseur ; clic droit (ou Maj + glisser) = tourner et incliner.
+- **Téléphone** : 1 doigt = se déplacer ; pincer = zoom ; tourner 2 doigts = faire pivoter la carte ; glisser 2 doigts vers le haut ou le bas = incliner.
+- Chaque rotation pivote autour du point du sol au centre de l'écran (`setOrbitPoint`), et l'inclinaison est limitée à 65° : la vue ne peut plus « s'envoler » loin du site.
+- Icônes : jeu [Lucide](https://lucide.dev) (licence ISC, sans mention obligatoire), dans `frontend/src/icones.tsx`. Les lieux ponctuels (entrée, secours, services) sont des épingles à l'icône de leur catégorie.
+
 ## Affichage limité à la foire
 
 Comme un plan de salon, la carte ne montre que l'enceinte de la foire : tout ce qui est au-delà (reste du plan, quartiers sur l'image satellite) est masqué par un fond uni, et l'enceinte est soulignée d'un contour vert DakarGo. Le contour est `ENCEINTE` (`frontend/src/itineraire.ts`), élargi d'environ 17 m pour ne rien couper en bordure (`Contour` dans `frontend/src/Scene.tsx`).

@@ -5,6 +5,8 @@ import * as THREE from "three";
 import CameraControlsImpl from "camera-controls";
 import { actionClavier, naviguer } from "./navigation";
 import { ENCEINTE } from "./itineraire";
+import { ICONES } from "./icones";
+import { DoorOpen } from "lucide-react";
 import { CATEGORIES, ECHELLE, type Carte, type Geo, type Stand, type Vue, type Zone } from "./types";
 
 type Pt = [number, number];
@@ -253,6 +255,7 @@ function Batiment({
   );
 }
 
+/** Repère d'un lieu ponctuel (entrée, secours, services…) : épingle à l'icône de sa catégorie, taille fixe à l'écran. */
 function Repere({
   carte, zone, actif, survole, attenue, onSelect, onSurvol,
 }: {
@@ -260,31 +263,24 @@ function Repere({
   onSelect: (id: string) => void; onSurvol: (id: string | null) => void;
 }) {
   const [x, z] = centre(carte, zone);
-  const couleur = CATEGORIES[zone.categorie].couleur;
-  const echelle = actif || survole ? 1.4 : 1;
   if (attenue) return null;
+  const cat = CATEGORIES[zone.categorie];
+  const Icone = ICONES[zone.categorie];
   return (
-    <group
-      position={[x, 0, z]}
-      scale={echelle}
-      onClick={(e) => { e.stopPropagation(); if (e.delta > 6) return; onSelect(zone.id); }}
-      onPointerOver={(e) => { e.stopPropagation(); onSurvol(zone.id); document.body.style.cursor = "pointer"; }}
-      onPointerOut={() => { onSurvol(null); document.body.style.cursor = ""; }}
-    >
-      <mesh position-y={2} castShadow>
-        <coneGeometry args={[0.9, 4, 16]} />
-        <meshStandardMaterial color={couleur} />
-      </mesh>
-      <mesh position-y={4.6} rotation-x={Math.PI} castShadow>
-        <sphereGeometry args={[1.3, 24, 24]} />
-        <meshStandardMaterial color={couleur} />
-      </mesh>
-      {(actif || survole) && (
-        <Html position={[0, 7.5, 0]} center distanceFactor={90} pointerEvents="none">
-          <div className="etiquette active">{zone.nom}</div>
-        </Html>
-      )}
-    </group>
+    <Html position={[x, 0, z]} zIndexRange={[25, 15]} style={{ pointerEvents: "none" }}>
+      <button
+        type="button"
+        className={`marqueur${actif ? " actif" : ""}${survole ? " survol" : ""}`}
+        style={{ "--couleur": cat.couleur } as React.CSSProperties}
+        onClick={() => onSelect(zone.id)}
+        onPointerEnter={() => onSurvol(zone.id)}
+        onPointerLeave={() => onSurvol(null)}
+        aria-label={zone.nom}
+      >
+        <span className="pastille"><Icone size={16} strokeWidth={2.2} aria-hidden="true" /></span>
+        {(actif || survole) && <span className="nom">{zone.nom}</span>}
+      </button>
+    </Html>
   );
 }
 
@@ -359,7 +355,7 @@ function Trajet({ carte, points, etiquette }: { carte: Carte; points: Pt[]; etiq
       <Line ref={ref} points={monde} color="#2563eb" lineWidth={6} dashed dashSize={1.6} gapSize={0.9} depthWrite={false} renderOrder={6} />
       {etiquette && (
         <Html position={[debut.x, 3.5, debut.z]} center zIndexRange={[30, 20]} pointerEvents="none">
-          <div className="etiquette depart">🚶 Entrée principale</div>
+          <div className="etiquette depart"><DoorOpen size={13} aria-hidden="true" /> Entrée principale</div>
         </Html>
       )}
     </group>
@@ -449,32 +445,99 @@ function Controles({
     else c.setLookAt(cx, d * 0.8, cz + d * 0.9, cx, 0, cz, true);
   }, [carte, cadrage, vue]);
 
+  const etendueRef = useRef(etendue);
+  etendueRef.current = etendue;
+
   // Réglages « carte » : glisser = se déplacer sur le sol, clic droit (ou Maj + glisser) = tourner,
   // molette / pincement = zoom vers le curseur. Au doigt : 1 doigt = déplacer, 2 doigts = zoom + rotation.
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
     camRef.current = c;
+    if (import.meta.env.DEV) (window as unknown as { __cam: CameraControlsImpl }).__cam = c; // tests (dev uniquement)
     const A = CameraControlsImpl.ACTION;
     c.mouseButtons.left = A.TRUCK;
     c.mouseButtons.right = A.ROTATE;
     c.mouseButtons.middle = A.DOLLY;
     c.mouseButtons.wheel = A.DOLLY;
     c.touches.one = A.TOUCH_TRUCK;
-    c.touches.two = A.TOUCH_DOLLY_ROTATE;
+    // 2 doigts : la bibliothèque ne gère que le pincement (zoom) ; la rotation (tourner les doigts)
+    // et l'inclinaison (glisser les 2 doigts vers le haut / le bas) sont gérées plus bas, comme
+    // sur les applications de cartes. Son « 2 doigts = orbite » décalait la vue sans la tourner.
+    c.touches.two = A.TOUCH_DOLLY;
     c.touches.three = A.TOUCH_TRUCK; // TRUCK (v3) : on glisse sur le sol, la vue avance quand on tire vers le haut
     c.dollyToCursor = true;
-    c.dollySpeed = 0.8;
+    // Réglages vifs : zoom et rotation répondent tout de suite, avec juste un léger amorti.
+    c.dollySpeed = 0.7;
     c.truckSpeed = 2; // 2 = le sol suit exactement le curseur
-    c.azimuthRotateSpeed = 0.6;
-    c.polarRotateSpeed = 0.6;
-    c.draggingSmoothTime = 0.08;
+    c.azimuthRotateSpeed = 1.1;
+    c.polarRotateSpeed = 0.9;
+    c.draggingSmoothTime = 0.035;
 
     // Trackpad sans clic droit : Maj, Ctrl ou Alt + glisser = pivoter / incliner.
     const maj = (e: KeyboardEvent | PointerEvent) => {
       c.mouseButtons.left = e.shiftKey || e.ctrlKey || e.altKey ? A.ROTATE : A.TRUCK;
     };
     const sansMenu = (e: MouseEvent) => e.preventDefault();
+
+    // Rotation : le pivot est remis sur le sol, au centre de l'écran, au début de chaque rotation.
+    // Sans cela, le pivot (la cible) dérive avec le zoom vers le curseur et peut se retrouver loin
+    // de ce qu'on regarde : en tournant, la vue « s'envole » et on perd sa position.
+    const sol = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const rayon = new THREE.Raycaster();
+    const point = new THREE.Vector3();
+    const doigts = new Map<number, { x: number; y: number }>();
+    let geste: { angle: number; my: number } | null = null;
+    const mesure = () => {
+      const [a, b] = [...doigts.values()];
+      return { angle: Math.atan2(b.y - a.y, b.x - a.x), my: (a.y + b.y) / 2 };
+    };
+    const pivoterAuCentre = () => {
+      const cam = c.camera;
+      rayon.setFromCamera(new THREE.Vector2(0, 0), cam);
+      if (!rayon.ray.intersectPlane(sol, point)) return;
+      // Regard presque à l'horizontale : point trop lointain, on garde la cible actuelle.
+      if (point.distanceTo(cam.position) > c.distance * 3) return;
+      const lim = etendueRef.current;
+      point.x = Math.max(-lim, Math.min(lim, point.x));
+      point.z = Math.max(-lim, Math.min(lim, point.z));
+      c.stop();
+      c.setOrbitPoint(point.x, 0, point.z);
+    };
+    const debut = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (doigts.size === 2) { pivoterAuCentre(); geste = mesure(); } // 2 doigts : zoom, rotation, inclinaison
+        else geste = null;
+        return;
+      }
+      const tourne = e.button === 2 || (e.button === 0 && (e.shiftKey || e.ctrlKey || e.altKey));
+      if (tourne && vue !== "2d") pivoterAuCentre();
+    };
+    const bouge = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || !doigts.has(e.pointerId)) return;
+      doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (doigts.size !== 2 || !geste) return;
+      const m = mesure();
+      let da = m.angle - geste.angle;
+      if (da > Math.PI) da -= 2 * Math.PI;
+      if (da < -Math.PI) da += 2 * Math.PI;
+      const dy = m.my - geste.my;
+      geste = m;
+      // Tourner les doigts fait tourner la carte dans le même sens ; glisser vers le haut incline.
+      c.rotate(da, vue === "2d" ? 0 : -dy * 0.006, false);
+    };
+    const fin = (e: PointerEvent) => {
+      doigts.delete(e.pointerId);
+      geste = doigts.size === 2 ? mesure() : null;
+    };
+    // Fenêtre quittée avec Maj enfoncée : sans keyup, le glisser resterait bloqué en rotation.
+    const perteFocus = () => { c.mouseButtons.left = A.TRUCK; doigts.clear(); geste = null; };
+    el.addEventListener("pointerdown", debut, { capture: true });
+    window.addEventListener("pointermove", bouge);
+    window.addEventListener("pointerup", fin);
+    window.addEventListener("pointercancel", fin);
+    window.addEventListener("blur", perteFocus);
     el.addEventListener("pointerdown", maj, { capture: true });
     el.addEventListener("contextmenu", sansMenu);
     const estSaisie = (e: KeyboardEvent) =>
@@ -494,6 +557,11 @@ function Controles({
       window.removeEventListener("keyup", maj);
       el.removeEventListener("pointerdown", maj, { capture: true });
       el.removeEventListener("contextmenu", sansMenu);
+      el.removeEventListener("pointerdown", debut, { capture: true });
+      window.removeEventListener("pointermove", bouge);
+      window.removeEventListener("pointerup", fin);
+      window.removeEventListener("pointercancel", fin);
+      window.removeEventListener("blur", perteFocus);
     };
   }, [vue, camRef, el]);
 
@@ -677,8 +745,9 @@ function Controles({
       minDistance={3}
       maxDistance={Math.max(260, etendue * 3)}
       minPolarAngle={0}
-      maxPolarAngle={vue === "2d" ? 0 : Math.PI / 2.15}
-      smoothTime={0.35}
+      // Au plus ~65° d'inclinaison : à l'horizontale, on ne verrait que le fond autour de la foire.
+      maxPolarAngle={vue === "2d" ? 0 : (Math.PI / 180) * 65}
+      smoothTime={0.22}
     />
   );
 }
@@ -697,6 +766,8 @@ export default function Scene(props: Props) {
   return (
     <Canvas
       shadows
+      // Écrans très denses (téléphones 3x) : 1,75 suffit à l'œil et allège beaucoup le rendu.
+      dpr={[1, 1.75]}
       camera={{ position: [0, 95, 115], fov: 42, near: 0.5, far: 20000 }}
       onPointerMissed={() => onSelect(null)}
       onCreated={() => setPret(true)}
@@ -708,7 +779,7 @@ export default function Scene(props: Props) {
         position={[-60, 120, 60]}
         intensity={1.6}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-90}
         shadow-camera-right={90}
         shadow-camera-top={90}
