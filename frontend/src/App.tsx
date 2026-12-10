@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type CameraControlsImpl from "camera-controls";
 import Scene from "./Scene";
-import { CircleCheck, CornerUpRight, Crosshair, Footprints, LocateFixed, Navigation, OctagonX } from "lucide-react";
+import { CircleCheck, CornerUpRight, Crosshair, Footprints, Info, LocateFixed, Navigation, OctagonX } from "lucide-react";
 import { IconeCategorie } from "./icones";
 import { CATEGORIES, type Carte, type Categorie, type Vue } from "./types";
 import { calculerItineraire, construireGrille, dansEnceinte } from "./itineraire";
+import { statistique } from "./statistiques";
 import { capEntre, capVersPlan, latLngVersPlan, metresEntre, type LatLng } from "./geoloc";
 
 const normaliser = (s: string) =>
@@ -116,6 +117,21 @@ export default function App() {
   const entree = carte?.zones.find((z) => z.categorie === "entree" && z.point)?.point ?? null;
   const posPlan = useMemo(() => (geo && position ? latLngVersPlan(geo, position.ll) : null), [geo, position]);
   const surSite = !!posPlan && dansEnceinte(posPlan);
+
+  // Statistiques d'usage (admin DakarGo) : ouverture, lieu, stand, vue, position dans ou hors de la foire.
+  useEffect(() => { statistique("carte_ouverture", vue); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Vue choisie par la personne (bouton) : comptée dans les statistiques, pas les changements automatiques. */
+  const choisirVue = (v: Vue) => { if (v !== vue) statistique("carte_vue", v); setVue(v); };
+  useEffect(() => { if (selection && !standSel) statistique("carte_lieu", selection); }, [selection, standSel]);
+  useEffect(() => {
+    if (standActif) statistique("carte_stand", `${standActif.zone}:${standActif.numero}`);
+  }, [standActif?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const positionSuivie = useRef(false);
+  useEffect(() => {
+    if (!posPlan || positionSuivie.current) return;
+    positionSuivie.current = true; // une fois par visite
+    statistique("carte_position", surSite ? "site" : "hors");
+  }, [posPlan, surSite]);
 
   useEffect(() => {
     if (!guidage) {
@@ -253,6 +269,7 @@ export default function App() {
     const DOE = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
     DOE?.requestPermission?.().catch(() => {});
     if (!position) demanderPosition();
+    statistique("carte_itineraire", zoneActive?.id ?? "entree");
     if (geo) setVue("satellite");
     setNavigation(true);
     setFeuille(FEUILLE_MIN);
@@ -513,10 +530,10 @@ export default function App() {
         )}
 
         <div className="outils">
-          <button className={vue === "3d" ? "on" : ""} onClick={() => setVue("3d")}>3D</button>
-          <button className={vue === "2d" ? "on" : ""} onClick={() => setVue("2d")}>2D</button>
+          <button className={vue === "3d" ? "on" : ""} onClick={() => choisirVue("3d")}>3D</button>
+          <button className={vue === "2d" ? "on" : ""} onClick={() => choisirVue("2d")}>2D</button>
           {carte.plan.geo && (
-            <button className={vue === "satellite" ? "on" : ""} onClick={() => setVue("satellite")}>Satellite</button>
+            <button className={vue === "satellite" ? "on" : ""} onClick={() => choisirVue("satellite")}>Satellite</button>
           )}
           <button onClick={() => { choisirZone(null); setResetToken((t) => t + 1); }} aria-label="Recentrer">
             <span className="ico"><Crosshair size={15} aria-hidden="true" /></span><span className="txt">Recentrer</span>
@@ -535,7 +552,11 @@ export default function App() {
         {barreNavigation}
 
         {vue === "satellite" && (
-          <div className="attribution">Imagerie satellite © Esri, Maxar, Earthstar Geographics</div>
+          // Mention exigée par les conditions d'Esri : repliée en un petit « i », dépliée au toucher.
+          <details className="attribution">
+            <summary aria-label="Sources de l'imagerie satellite"><Info size={12} aria-hidden="true" /></summary>
+            <span>Imagerie © Esri, Maxar, Earthstar Geographics</span>
+          </details>
         )}
 
         {standActif && zoneActive && (

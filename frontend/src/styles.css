@@ -203,8 +203,15 @@ button { font: inherit; cursor: pointer; }
 }
 .attribution {
   z-index: 100; position: absolute; right: 8px; bottom: 6px; font-size: 10px; color: #fff;
-  background: #00000066; padding: 2px 6px; border-radius: 4px; pointer-events: none;
+  background: #00000059; border-radius: 10px; display: flex; align-items: center;
 }
+.attribution summary {
+  list-style: none; cursor: pointer; width: 18px; height: 18px; display: grid; place-items: center; opacity: 0.85;
+}
+.attribution summary::-webkit-details-marker { display: none; }
+.attribution[open] { padding-left: 7px; }
+.attribution[open] { flex-direction: row-reverse; }
+.attribution span { white-space: nowrap; }
 @media (max-width: 800px) {
   .attribution { bottom: calc(var(--feuille) + 4px); }
 }

@@ -101,6 +101,14 @@ La navigation se fait uniquement à l'intérieur de la foire (pas de guidage rou
 
 Conversion GPS → plan : `frontend/src/geoloc.ts` (même calage `geo` que la vue satellite). Aucune position n'est envoyée à un service extérieur. Pour tester sans GPS : `?pos=14.745058,-17.465027` simule une position dans la foire.
 
+## Statistiques de visite (admin DakarGo)
+
+La carte envoie des événements anonymes (`frontend/src/statistiques.ts`) : ouverture, lieu choisi, stand, bouton « Itinéraire », position dans ou hors de la foire (jamais les coordonnées), vue choisie. Le serveur les relaie à partner-service (`POST /api/evenements` → `STATS_URL`, voir `backend/evenements.go`) avec une limite de 60 événements par minute et par adresse. Sans cookie, IP jamais stockée, « Ne pas suivre » respecté ; sans `STATS_URL` (local, GitHub Pages) rien n'est envoyé.
+
+Les chiffres sont dans l'admin DakarGo, onglet **Carte FIDAK · visites** (`/mobility/stats?scope=carte`). `GET /api/carte` est lisible depuis d'autres sites (CORS) pour que l'admin affiche les noms des lieux.
+
+La mention de l'imagerie satellite (exigée par Esri) est repliée en un petit « i » en bas à droite.
+
 ## Déploiement sur fidak.dakargo.org (EKS, comme les autres services DakarGo)
 
 - Repo GitLab `cartographie` (groupe `dakar-go-26`). Un push sur `develop` construit l'image Docker `dakargo/cartographie` (ECR), puis met à jour `charts-k8s/preprod/cartographie/`. ArgoCD déploie ensuite la préprod.

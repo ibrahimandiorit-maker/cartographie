@@ -92,6 +92,9 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("GET /api/carte", func(w http.ResponseWriter, _ *http.Request) {
+		// Données publiques, lisibles depuis l'admin DakarGo (noms des lieux dans les statistiques).
+		// Lecture seule et sans cookie : aucune autre route n'est ouverte aux autres sites.
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		writeJSON(w, http.StatusOK, carte)
 	})
 	mux.HandleFunc("GET /api/zones/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -131,6 +134,9 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, res)
 	})
+
+	// Statistiques d'usage, relayées à partner-service (voir evenements.go).
+	mux.Handle("POST /api/evenements", nouveauRelais(os.Getenv("STATS_URL")))
 
 	// Site (frontend construit) : servi par le même service quand STATIC_DIR est défini (image Docker).
 	if dir := os.Getenv("STATIC_DIR"); dir != "" {
