@@ -81,6 +81,7 @@ Les portes des pavillons ne figurent pas sur le plan. On entre donc par le côt�
 
 - **Souris** : glisser = se déplacer ; molette = zoom vers le curseur ; clic droit (ou Maj + glisser) = tourner et incliner.
 - **Téléphone** : 1 doigt = se déplacer ; pincer = zoom ; tourner 2 doigts = faire pivoter la carte ; glisser 2 doigts vers le haut ou le bas = incliner.
+- À l'ouverture (et sur « Recentrer », une zone ou un stand), la carte est orientée avec l'entrée principale en bas de l'écran, comme quand on arrive à pied (`orientation()` dans `Scene.tsx`).
 - Chaque rotation pivote autour du point du sol au centre de l'écran (`setOrbitPoint`), et l'inclinaison est limitée à 65° : la vue ne peut plus « s'envoler » loin du site.
 - Icônes : jeu [Lucide](https://lucide.dev) (licence ISC, sans mention obligatoire), dans `frontend/src/icones.tsx`. Les lieux ponctuels (entrée, secours, services) sont des épingles à l'icône de leur catégorie.
 

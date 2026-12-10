@@ -399,6 +399,20 @@ function MaPosition({ carte, pt, precisionPx, lireCap, direction }: {
   );
 }
 
+/**
+ * Orientation de la carte : l'entrée principale en bas de l'écran, comme quand on arrive à pied.
+ * Renvoie la rotation à appliquer à un décalage caméra (a, b) exprimé pour une vue « regard vers
+ * le nord » (caméra au sud de sa cible, b > 0) : le décalage pointe alors vers l'entrée.
+ */
+function orientation(carte: Carte): (a: number, b: number) => Pt {
+  const p = carte.zones.find((z) => z.categorie === "entree" && z.point)?.point;
+  if (!p) return (a, b) => [a, b];
+  const [ex, ez] = versMonde(carte, p);
+  const l = Math.hypot(ex, ez) || 1;
+  const [sx, sz] = [ex / l, ez / l]; // direction centre → entrée
+  return (a, b) => [sz * a + sx * b, -sx * a + sz * b];
+}
+
 /** Demi-côté (unités monde) de la zone où la caméra peut aller : le site. */
 const PORTEE_SITE = 85;
 
@@ -426,6 +440,12 @@ function Controles({
 }: Pick<Props, "carte" | "selection" | "standSel" | "vue" | "resetToken" | "camRef" | "cadrage" | "itineraire" | "trajetToken"
   | "position" | "suivre" | "apercuToken" | "moiToken" | "onLacher"> & { etendue: number }) {
   const ref = useRef<CameraControlsImpl>(null);
+  const tourner = useMemo(() => orientation(carte), [carte]);
+  /** Caméra au-dessus de (x, z), décalée de (a, b) dans l'orientation de la carte (entrée en bas). */
+  const regarder = (c: CameraControlsImpl, x: number, y: number, z: number, a: number, b: number) => {
+    const [da, db] = tourner(a, b);
+    c.setLookAt(x + da, y, z + db, x, 0, z, true);
+  };
   // Visite guidée : la caméra part de l'entrée et suit le trajet jusqu'à la destination.
   const visite = useRef<{ pts: THREE.Vector3[]; cumul: number[]; s: number; vitesse: number; attente: number; fin: () => void } | null>(null);
   const el = useThree((s) => s.gl.domElement);
@@ -441,8 +461,8 @@ function Controles({
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
     const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
     const d = Math.max(25, Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) * 1.15;
-    if (vue === "2d") c.setLookAt(cx, d * 1.2, cz + 0.01, cx, 0, cz, true);
-    else c.setLookAt(cx, d * 0.8, cz + d * 0.9, cx, 0, cz, true);
+    if (vue === "2d") regarder(c, cx, d * 1.2, cz, 0, 0.01);
+    else regarder(c, cx, d * 0.8, cz, 0, d * 0.9);
   }, [carte, cadrage, vue]);
 
   const etendueRef = useRef(etendue);
@@ -574,9 +594,10 @@ function Controles({
     const c = ref.current;
     if (!c) return;
     if (vue === "2d") {
-      c.setLookAt(0, 160, 0.01, 0, 0, 0, true);
+      regarder(c, 0, 160, 0, 0, 0.01);
     } else {
-      c.setLookAt(0, 95, 115, 0, 0, 5, true);
+      const [tx, tz] = tourner(0, 5);
+      regarder(c, tx, 95, tz, 0, 110);
     }
   }, [vue, resetToken]);
 
@@ -587,8 +608,8 @@ function Controles({
     const stand = standSel ? carte.stands.find((s) => s.id === standSel) : null;
     if (stand) {
       const [x, z] = versMonde(carte, [stand.x, stand.y]);
-      if (vue === "2d") c.setLookAt(x, 14, z + 0.01, x, 0, z, true);
-      else c.setLookAt(x + 3, 9, z + 9, x, 0, z, true);
+      if (vue === "2d") regarder(c, x, 14, z, 0, 0.01);
+      else regarder(c, x, 9, z, 3, 9);
       return;
     }
     if (!selection) return;
@@ -596,9 +617,9 @@ function Controles({
     if (!zone) return;
     const [x, z] = centre(carte, zone);
     const avecStands = carte.stands.some((s) => s.zone === zone.id);
-    if (vue === "2d") c.setLookAt(x, avecStands ? 30 : 70, z + 0.01, x, 0, z, true);
-    else if (avecStands) c.setLookAt(x + 4, 20, z + 19, x, 0, z, true);
-    else c.setLookAt(x + 18, 38, z + 34, x, 0, z, true);
+    if (vue === "2d") regarder(c, x, avecStands ? 30 : 70, z, 0, 0.01);
+    else if (avecStands) regarder(c, x, 20, z, 4, 19);
+    else regarder(c, x, 38, z, 18, 34);
   };
   const cadrerRef = useRef(cadrerDestination);
   cadrerRef.current = cadrerDestination;
@@ -660,8 +681,8 @@ function Controles({
     const d = Math.max(30, (Math.max(...xs) - Math.min(...xs)) / Math.min(1, aspect), Math.max(...zs) - Math.min(...zs))
       * (aspect < 1 ? 1.35 : 1.15);
     visite.current = null;
-    if (vue === "2d") c.setLookAt(cx, d * 1.2, cz + 0.01, cx, 0, cz, true);
-    else c.setLookAt(cx, d * 0.9, cz + d * 0.55, cx, 0, cz, true);
+    if (vue === "2d") regarder(c, cx, d * 1.2, cz, 0, 0.01);
+    else regarder(c, cx, d * 0.9, cz, 0, d * 0.55);
     return true;
   };
   useEffect(() => {
@@ -691,7 +712,8 @@ function Controles({
     }
     const dist = proche ? 80 : Math.max(20, Math.min(c.distance, 400));
     if (vue === "2d") {
-      c.setLookAt(x, dist * 1.2, z + 0.01, x, 0, z, true);
+      // 2D : le haut de l'écran pointe dans le sens de la marche.
+      c.setLookAt(x - dir.x * 0.01, dist * 1.2, z - dir.z * 0.01, x, 0, z, true);
     } else {
       const recul = dist * 0.55, haut = dist * 0.8;
       c.setLookAt(x - dir.x * recul, haut, z - dir.z * recul, x + dir.x * 4, 0, z + dir.z * 4, true);
@@ -762,13 +784,15 @@ export default function Scene(props: Props) {
   }, [carte, selection, standSel]);
   const standsOuverts = useMemo(() => carte.stands.filter((s) => s.zone === ouverte), [carte, ouverte]);
   const etendue = PORTEE_SITE;
+  // Première image : déjà dans l'orientation « entrée en bas » (pas de rotation visible au chargement).
+  const depart = useMemo(() => orientation(carte)(0, 115), [carte]);
 
   return (
     <Canvas
       shadows
       // Écrans très denses (téléphones 3x) : 1,75 suffit à l'œil et allège beaucoup le rendu.
       dpr={[1, 1.75]}
-      camera={{ position: [0, 95, 115], fov: 42, near: 0.5, far: 20000 }}
+      camera={{ position: [depart[0], 95, depart[1]], fov: 42, near: 0.5, far: 20000 }}
       onPointerMissed={() => onSelect(null)}
       onCreated={() => setPret(true)}
     >
